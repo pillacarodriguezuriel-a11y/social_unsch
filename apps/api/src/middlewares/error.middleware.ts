@@ -1,21 +1,23 @@
 import { Request, Response, NextFunction } from 'express';
 import { AppError } from '../shared/errors/AppError';
 import { FeedError } from '@social-unsch/feed-domain';
+import { RadarError } from '@social-unsch/radar-domain';
 import { ZodError } from 'zod';
 
 /**
  * Middleware centralizado de manejo de errores.
- * Captura AppError, FeedError, ZodError y fallos del servidor.
+ * Captura AppError, FeedError, RadarError, ZodError, JSON malformado y fallos internos,
+ * evitando filtrar secretos o cadenas de conexión en respuestas y registros.
  */
 export function errorMiddleware(
   err: Error,
   req: Request,
   res: Response,
-  next: NextFunction
+  _next: NextFunction
 ): void {
   if (!res.locals) res.locals = {};
 
-  if (err instanceof AppError) {
+  if (err instanceof AppError || err instanceof FeedError || err instanceof RadarError) {
     res.locals.errorCode = err.errorCode;
     res.status(err.statusCode).json({
       error: true,
@@ -25,39 +27,46 @@ export function errorMiddleware(
     return;
   }
 
-  // FeedError viene del servicio Feed compartido (@social-unsch/feed-domain)
-  if (err instanceof FeedError) {
-    res.locals.errorCode = err.errorCode;
-    res.status(err.statusCode).json({
+  // JSON malformado emitido por express.json()
+  if (err instanceof SyntaxError && (err as any).status === 400 && 'body' in err) {
+    res.locals.errorCode = 'ERR_VALIDATION_INVALID_FIELDS';
+    res.status(400).json({
       error: true,
-      message: err.message,
-      code: err.errorCode,
+      message: 'El cuerpo JSON de la solicitud está malformado.',
+      code: 'ERR_VALIDATION_INVALID_FIELDS',
     });
     return;
   }
 
   // Manejo de errores de validación de esquemas (ZodError)
   if (err instanceof ZodError) {
-    // Tomamos el primer error de validación para construir un mensaje claro en español
     const firstIssue = err.issues[0];
-    const message = firstIssue 
-      ? `${firstIssue.path.join('.')}: ${firstIssue.message}` 
+    const message = firstIssue
+      ? `${firstIssue.path.join('.')}: ${firstIssue.message}`
       : 'Error de validación en los datos provistos.';
-      
+
     res.locals.errorCode = 'ERR_VALIDATION_INVALID_FIELDS';
     res.status(400).json({
       error: true,
-      message: message,
+      message,
       code: 'ERR_VALIDATION_INVALID_FIELDS',
     });
     return;
   }
 
-  // Registramos detalladamente los errores inesperados para diagnóstico
-  console.error('Error no controlado en el servidor:', err);
+  // Registrar solo metadatos seguros (sin headers, body, ni objetos de conexión completos)
+  console.error(
+    JSON.stringify({
+      timestamp: new Date().toISOString(),
+      service: 'social-unsch-api',
+      level: 'error',
+      requestId: req?.headers?.['x-request-id'],
+      errorName: err?.name || 'Error',
+      message: err?.message || 'Error inesperado',
+    })
+  );
 
   res.locals.errorCode = 'ERR_SERVER_INTERNAL_ERROR';
-  // Respuesta por defecto ante errores internos no controlados
   res.status(500).json({
     error: true,
     message: 'Ha ocurrido un error interno en el servidor. Inténtelo más tarde.',

@@ -63,7 +63,7 @@ let userToken;
 let userId;
 
 const sign = (payload, opts = {}, key = keys.privateKey) =>
-  jwt.sign(payload, key, { algorithm: 'RS256', expiresIn: '1h', ...opts });
+  jwt.sign({ has_accepted_terms: true, ...payload }, key, { algorithm: 'RS256', expiresIn: '1h', ...opts });
 
 const auth = (token, extra = {}) => ({ authorization: `Bearer ${token}`, ...extra });
 
@@ -132,10 +132,22 @@ describe('Feed con infraestructura real y matriz de modos', () => {
       body: { email, password },
     });
     assert.equal(login.status, 200, `login falló: ${JSON.stringify(login.body)}`);
-    userToken = login.body.access_token;
+    const preTermsToken = login.body.access_token;
     userId = login.body.user?.id;
-    assert.ok(userToken, 'login debe devolver access_token');
+    assert.ok(preTermsToken, 'login debe devolver access_token');
     assert.ok(userId, 'login debe devolver user.id');
+
+    const beforeTerms = await getFeed(apiProxy.url, preTermsToken);
+    assert.equal(beforeTerms.status, 403);
+    assert.equal(beforeTerms.body?.code, 'ERR_TERMS_NOT_ACCEPTED');
+
+    const accepted = await call(apiProxy.url, '/api/v1/users/accept-terms', {
+      method: 'PATCH',
+      headers: auth(preTermsToken),
+    });
+    assert.equal(accepted.status, 200, `accept-terms falló: ${JSON.stringify(accepted.body)}`);
+    userToken = accepted.body.access_token;
+    assert.ok(userToken, 'accept-terms debe devolver access_token renovado');
   }, { timeout: 240000 });
 
   after(async () => {

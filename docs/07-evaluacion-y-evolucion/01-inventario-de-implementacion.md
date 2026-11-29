@@ -8,29 +8,29 @@ Estado de cada funcionalidad, revisado el 2026-10-30 sobre `b763885`, capa por c
 |---|---|---|---|---|---|
 | Registro | Conectada | Sí | `users` | U, I, R | **Implementado** |
 | Inicio de sesión | Conectada | Sí | `users` | U, I, R | **Implementado** |
-| Aceptación de términos | Conectada | Sí, sin exigencia en servidor | `users` | U, I | **Parcial** |
-| Catálogos | Conectada (registro y ajustes) | Sí | Tablas de catálogo | I, R | **Implementado** |
-| Radar: consulta y reporte | Conectada | Sí, en la API | Redis | U, I, C, R, E | **Implementado** |
-| Radar como servicio independiente | Sin cambios | `apps/radar` y proxy | Redis **propio del dominio** | U, I, C, E | **Parcial:** en `main`, sin desplegar |
-| Feed: lectura | Conectada, sin filtros | Sí, con filtros y paginación | `feed_posts` | U, I, C, R, E | **Parcial** |
-| Feed: publicación | Conectada | Sí | `feed_posts` | U, I, C, R, E | **Implementado** |
-| Feed como servicio independiente | Sin cambios | `apps/feed` y proxy; lógica en `packages/feed-domain` | `feed_posts` y lectura de `users` en la **misma** base que la API | U, I, C, E | **Parcial:** en `main`, sin desplegar |
-| Feed: «me gusta» | Local | No | No | Ninguna | **Simulado** |
-| Matchmaking: descubrir e interactuar | Conectada; habilidades generadas en el cliente | Sí | Tablas `matchmaking_*` | U, I, R | **Parcial** |
+| Aceptación de términos | Conectada (actualiza JWT) | Sí, exigida en rutas de negocio (`ERR_TERMS_NOT_ACCEPTED`) | `users` | U, I, R, E, Nav | **Implementado** |
+| Catálogos | Conectada (registro y ajustes) | Sí | Tablas de catálogo | I, R, Nav | **Implementado** |
+| Radar: consulta y reporte | Conectada | Sí, en la API (`@social-unsch/radar-domain`) | Redis | U, I, C, R, E, Nav | **Implementado** |
+| Radar como servicio independiente | Sin cambios | `apps/radar` y proxy; lógica en `packages/radar-domain` | Redis **propio del dominio** | U, I, C, E | **Parcial:** validado en local, **sin desplegar (ADR-012)** |
+| Feed: lectura | Conectada, sin filtros | Sí, con filtros y paginación | `feed_posts` | U, I, C, R, E, Nav | **Parcial** |
+| Feed: publicación | Conectada | Sí | `feed_posts` | U, I, C, R, E, Nav | **Implementado** |
+| Feed como servicio independiente | Sin cambios | `apps/feed` y proxy; lógica en `packages/feed-domain` | `feed_posts` y lectura de `users` en la **misma** base que la API | U, I, C, R, E | **Parcial:** validado en local, **sin desplegar (ADR-012)** |
+| Feed: «me gusta» | Local (con badge demo) | No | No | Ninguna | **Simulado** |
+| Matchmaking: descubrir e interactuar | Conectada; aviso explícito de habilidades demostrativas | Sí | Tablas `matchmaking_*` | U, I, R | **Parcial** |
 | Matchmaking: afinidad | Sin uso | Sí | `matchmaking_projects` | U, I | **Parcial** |
 | Matchmaking: crear perfil o proyecto | No | No | Tablas existentes | Ninguna | **No implementado** |
 | Matchmaking: chat tras coincidencia | Indicado como simulado en el componente | No; solo se genera un identificador | Columna `chat_channel_id` | Ninguna | **Simulado** |
-| Carpooling: listar, solicitar, confirmar | Simulada con `localStorage` | Sí | Tablas `carpooling_*` | U, I, R | **Parcial** |
+| Carpooling: listar, solicitar, confirmar | Vista previa local señalizada (`PrototypeNotice`) | Sí | Tablas `carpooling_*` | U, I, R | **Parcial** |
 | Carpooling: publicar ruta | Simulada | No | Tabla existente | Ninguna | **Simulado** |
 | Carpooling: rechazar solicitud | No | No | Estado previsto en el esquema | Ninguna | **No implementado** |
-| Banco de archivos y créditos | Simulada | No | Tablas y disparador | Ninguna | **Simulado** |
-| Moderación | Simulada | No | Tablas y disparador | Ninguna | **Simulado** |
-| Marketplace | Simulada | No | No | Ninguna | **Simulado** |
-| Empleo | Datos fijos | No | No | Ninguna | **Simulado** |
-| Ajustes de perfil | Simulada | No | Columnas en `users` | Ninguna | **Simulado** |
+| Banco de archivos y créditos | Simulada con aviso (`PrototypeNotice`) | No | Tablas y disparador | Ninguna | **Simulado** |
+| Moderación | Simulada con aviso (`PrototypeNotice`) | No | Tablas y disparador | Ninguna | **Simulado** |
+| Marketplace | Simulada con aviso (`PrototypeNotice`) | No | No | Ninguna | **Simulado** |
+| Empleo | Datos fijos con aviso (`PrototypeNotice`) | No | No | Ninguna | **Simulado** |
+| Ajustes de perfil | Simulada en `localStorage` con aviso (`PrototypeNotice`) | No | Columnas en `users` | Ninguna | **Simulado** |
 | Alertas de campus persistentes | No | No | Tabla `campus_alerts` sin uso | Ninguna | **No implementado** |
 
-Pruebas: **U**, unitarias; **I**, de rutas con dobles; **C**, de contrato contra los esquemas Zod; **R**, contra PostgreSQL y Redis reales; **E**, de extremo a extremo con los procesos compilados y separados. Ninguna pantalla tiene pruebas de componente; `apps/web` prueba solo su lógica de `app/lib`.
+Pruebas: **U**, unitarias; **I**, de rutas con dobles; **C**, de contrato contra los esquemas Zod; **R**, contra PostgreSQL y Redis reales; **E**, de extremo a extremo HTTP con procesos compilados y separados; **Nav**, componentes React Testing Library + trayectos en navegador Chromium headless. Además la API expone OpenAPI 3.0.3 y Swagger UI (`/api/openapi.json`, `/api/docs`).
 
 ## Por capa
 

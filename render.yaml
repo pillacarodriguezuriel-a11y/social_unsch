@@ -1,0 +1,32 @@
+services:
+  - type: web
+    name: social-unsch-api
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm ci && npm run build:contracts && npm run build:radar-domain && npm run build:feed-domain && npm run build:api
+    startCommand: npm run start
+    healthCheckPath: /health/ready
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: RADAR_MODE
+        value: local
+      - key: FEED_MODE
+        value: local
+      - key: TRUST_PROXY
+        value: "1"
+      - key: DB_POOL_MAX
+        value: "15"
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: JWT_PRIVATE_KEY
+        sync: false
+      - key: JWT_PUBLIC_KEY
+        sync: false

@@ -33,9 +33,17 @@ const validLoginInput = {
 // ─── registerSchema ───────────────────────────────────────────────────────────
 
 describe('registerSchema', () => {
-  it('should accept a valid student registration payload', () => {
-    const result = registerSchema.safeParse(validRegisterInput);
+  it('should accept a valid student registration payload and normalize email casing/whitespace', () => {
+    const result = registerSchema.safeParse({
+      ...validRegisterInput,
+      full_name: '  Uriel Pillacaro Rodriguez  ',
+      email: '  U.Pillacaro@UNSCH.EDU.PE  ',
+    });
     expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.full_name).toBe('Uriel Pillacaro Rodriguez');
+      expect(result.data.email).toBe('u.pillacaro@unsch.edu.pe');
+    }
   });
 
   it('should accept role "alumnus" as valid', () => {
@@ -151,9 +159,15 @@ describe('registerSchema', () => {
 // ─── loginSchema ─────────────────────────────────────────────────────────────
 
 describe('loginSchema', () => {
-  it('should accept a valid login payload', () => {
-    const result = loginSchema.safeParse(validLoginInput);
+  it('should accept and normalize email whitespace/casing on login', () => {
+    const result = loginSchema.safeParse({
+      ...validLoginInput,
+      email: ' U.PILLACARO@unsch.edu.pe ',
+    });
     expect(result.success).toBe(true);
+    if (result.success) {
+      expect(result.data.email).toBe('u.pillacaro@unsch.edu.pe');
+    }
   });
 
   it('should reject email not from @unsch.edu.pe on login', () => {

@@ -1,5 +1,9 @@
 import { Request, Response, NextFunction } from 'express';
 import { CarpoolingService } from './carpooling.service';
+import {
+  carpoolingConfirmRequestSchema,
+  carpoolingRouteIdSchema,
+} from './carpooling.validators';
 
 /**
  * Función auxiliar para sanitizar strings contra ataques XSS.
@@ -48,7 +52,18 @@ export class CarpoolingController {
    */
   requestSeat = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const routeId = escapeXSS(req.params.route_id);
+      const rawRouteId = req.params.route_id;
+      const routeValidation = carpoolingRouteIdSchema.safeParse(rawRouteId);
+      if (!routeValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador de ruta debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+
+      const routeId = escapeXSS(routeValidation.data);
       const passengerId = req.user?.user_id;
 
       if (!passengerId) {
@@ -78,9 +93,19 @@ export class CarpoolingController {
    */
   confirmSeat = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const routeId = escapeXSS(req.params.route_id);
+      const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
+      if (!routeValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador de ruta debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+
+      const routeId = escapeXSS(routeValidation.data);
       const driverId = req.user?.user_id;
-      const passengerId = req.body.passenger_id ? escapeXSS(String(req.body.passenger_id)) : undefined;
+      const rawPassengerId = req.body?.passenger_id;
 
       if (!driverId) {
         res.status(401).json({
@@ -91,7 +116,7 @@ export class CarpoolingController {
         return;
       }
 
-      if (!passengerId) {
+      if (rawPassengerId === undefined || rawPassengerId === null || rawPassengerId === '') {
         res.status(400).json({
           error: true,
           message: 'Falta especificar el identificador del pasajero (passenger_id) en el cuerpo.',
@@ -100,6 +125,17 @@ export class CarpoolingController {
         return;
       }
 
+      const passengerValidation = carpoolingConfirmRequestSchema.safeParse({ passenger_id: rawPassengerId });
+      if (!passengerValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador del pasajero debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+
+      const passengerId = escapeXSS(passengerValidation.data.passenger_id);
       const connectionDetails = await this.carpoolingService.confirmSeat(routeId, driverId, passengerId);
 
       res.status(200).json({

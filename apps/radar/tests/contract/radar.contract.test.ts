@@ -116,15 +116,27 @@ describe('apps/radar - Pruebas de Contrato HTTP (@social-unsch/contracts)', () =
       expect(err.code).toBe('ERR_RADAR_INVALID_NODE');
     });
 
-    it('cumple con ErrorResponseSchema (400) ante status inválido', async () => {
-      const res = await request(app())
+    it('cumple con ErrorResponseSchema (400) ante status inválido o decimal', async () => {
+      for (const bad of [
+        { node: 'comedor', status: 'estado_no_permitido' },
+        { node: 'biblioteca_floor_1', status: '50.5' },
+      ]) {
+        const res = await request(app())
+          .post('/api/v1/radar/report')
+          .set('Authorization', `Bearer ${token}`)
+          .send(bad);
+
+        expect(res.status).toBe(400);
+        const err = ErrorResponseSchema.parse(res.body);
+        expect(err.code).toBe('ERR_RADAR_INVALID_STATUS');
+      }
+
+      const nonText = await request(app())
         .post('/api/v1/radar/report')
         .set('Authorization', `Bearer ${token}`)
-        .send({ node: 'comedor', status: 'estado_no_permitido' });
-
-      expect(res.status).toBe(400);
-      const err = ErrorResponseSchema.parse(res.body);
-      expect(err.code).toBe('ERR_RADAR_INVALID_STATUS');
+        .send({ node: 'comedor', status: 50 });
+      expect(nonText.status).toBe(400);
+      expect(ErrorResponseSchema.parse(nonText.body).code).toBe('ERR_VALIDATION_INVALID_FIELDS');
     });
   });
 });

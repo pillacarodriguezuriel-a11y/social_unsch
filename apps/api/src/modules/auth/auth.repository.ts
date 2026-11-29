@@ -39,9 +39,9 @@ export class AuthRepository {
                u.created_at, u.updated_at 
         FROM users u
         LEFT JOIN professional_schools ps ON u.professional_school_id = ps.id
-        WHERE u.email = $1
+        WHERE LOWER(u.email) = $1
       `,
-      values: [email],
+      values: [email.trim().toLowerCase()],
     };
 
     const result = await pool.query<User>(query);

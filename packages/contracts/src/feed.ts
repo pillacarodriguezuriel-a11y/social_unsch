@@ -45,9 +45,8 @@ export type FeedListQuery = z.infer<typeof FeedListQuerySchema>;
 /**
  * Cuerpo de POST /api/v1/feed.
  *
- * `content` debe enviarse como texto: ausente o en blanco produce 400; un
- * `content` no textual (por ejemplo numérico) produce hoy un 500. Es
- * comportamiento existente, no una garantía del contrato.
+ * `content` debe enviarse como texto no vacío (hasta `FEED_CONTENT_MAX_LENGTH`
+ * caracteres); cualquier valor ausente, vacío o no textual produce 400.
  */
 export const FeedCreateRequestSchema = z.object({
   content: z.string().min(1),

@@ -13,6 +13,7 @@
  *  feed-sin-api            apps/feed no importa código de apps/api.
  *  feed-sin-web            apps/feed no importa código de apps/web.
  *  feed-domain-puro        packages/feed-domain no tiene dependencias de runtime (solo TypeScript puro).
+ *  radar-domain-puro       packages/radar-domain solo puede importar @social-unsch/contracts y de sí mismo.
  *
  * Uso: node scripts/check-boundaries.js [raíz]   (código de salida 1 si hay infracciones)
  */
@@ -187,6 +188,25 @@ function checkBoundaries(root) {
       const pkg = packageName(spec);
       if (!FEED_DOMAIN_ALLOWED_PKGS.has(pkg)) {
         report('feed-domain-puro', file, spec, `dependencia no permitida en feed-domain (debe ser TypeScript puro sin dependencias de runtime): ${pkg}`);
+      }
+    }
+  }
+
+  // ── packages/radar-domain purity check ───────────────────────────────────
+  const radarDomainSrc = path.join(root, 'packages', 'radar-domain', 'src');
+  const RADAR_DOMAIN_ALLOWED_PKGS = new Set(['@social-unsch/contracts']);
+
+  for (const file of listFiles(radarDomainSrc)) {
+    for (const { spec } of parseImports(fs.readFileSync(file, 'utf8'))) {
+      if (isRelative(spec)) {
+        if (!isInside(path.resolve(path.dirname(file), spec), radarDomainSrc)) {
+          report('radar-domain-puro', file, spec, 'import relativo fuera de packages/radar-domain/src');
+        }
+        continue;
+      }
+      const pkg = packageName(spec);
+      if (!RADAR_DOMAIN_ALLOWED_PKGS.has(pkg)) {
+        report('radar-domain-puro', file, spec, `dependencia no permitida en radar-domain (solo @social-unsch/contracts): ${pkg}`);
       }
     }
   }

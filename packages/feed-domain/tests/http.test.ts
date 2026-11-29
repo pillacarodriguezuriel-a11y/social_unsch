@@ -75,6 +75,21 @@ describe('getFeed', () => {
     });
     await expect(handlers.getFeed({})).rejects.toThrow('PostgreSQL caído');
   });
+
+  it.each([
+    { faculty_id: '1.5' },
+    { faculty_id: '0' },
+    { school_id: '-2' },
+    { page: '1.5' },
+    { limit: '2.2' },
+    { faculty_id: ['1'] },
+  ])('devuelve 400 cuando los parámetros son decimales o inválidos (%j)', async (query) => {
+    const { handlers, repository } = makeHandlers();
+    const result = await handlers.getFeed(query);
+    expect(result.status).toBe(400);
+    expect(result.body).toMatchObject({ error: true, code: 'ERR_VALIDATION_INVALID_FIELDS' });
+    expect(repository.findFiltered).not.toHaveBeenCalled();
+  });
 });
 
 describe('createPost', () => {
@@ -143,4 +158,29 @@ describe('createPost', () => {
       handlers.createPost({ body: undefined, userId: 'user-001' })
     ).rejects.toBeInstanceOf(FeedError);
   });
+
+  it('devuelve FeedError 400 (no TypeError 500) cuando content no es texto', async () => {
+    const { handlers, repository } = makeHandlers();
+    await expect(
+      handlers.createPost({ body: { content: 12345 }, userId: 'user-001' })
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      errorCode: 'ERR_VALIDATION_INVALID_FIELDS',
+    });
+    expect(repository.create).not.toHaveBeenCalled();
+  });
+
+  it.each([0, -1, 1.5, '0', '1.5', true])(
+    'devuelve 400 cuando faculty_id es %j (no entero positivo)',
+    async (badId) => {
+      const { handlers, repository } = makeHandlers();
+      const result = await handlers.createPost({
+        body: { content: 'Hola', faculty_id: badId },
+        userId: 'user-001',
+      });
+      expect(result.status).toBe(400);
+      expect(result.body).toMatchObject({ code: 'ERR_VALIDATION_INVALID_FIELDS' });
+      expect(repository.create).not.toHaveBeenCalled();
+    }
+  );
 });

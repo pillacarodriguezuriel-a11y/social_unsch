@@ -1,6 +1,27 @@
 # Pendientes
 
-> Prioridad actual: [Operación de Radar](../migracion/ETAPA_05_OPERACION_RADAR.md) (§8). Confirmar configuración/despliegue desde paneles, validar en staging/plataforma real el rendimiento del proxy optimizado (`d616f9b`, que ya cumple localmente con -14,8 % en *loopback*, pendiente con red real), decidir presupuesto sin suspensión, autorizar por separado despliegue y activación, y ejecutar 14 días reales de observación. Los arreglos Redis (F-3/F-4) ya están fusionados en `main`; no duplicar su PR. La caída PostgreSQL previa sigue sin causa confirmada y no autoriza restaurar datos.
+> **Actualización de cierre académico sin presupuesto (2026-11-29, [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)):** El estado vigente de cada hallazgo tras la consolidación de la rama `free_tier_academic_release` se resume en la tabla siguiente. Se conservan debajo las fichas históricas para trazabilidad.
+>
+> | ID | Hallazgo | Estado (2026-11-29) | Evidencia / Nota |
+> |---|---|---|---|
+> | P-01 | `test-real` en CI | **Resuelto** | En `main` (PR #12) y ampliado en `.github/workflows/ci.yml` |
+> | P-02 | Sin respaldo verificado de PostgreSQL | **Resuelto (manual Free Tier)** | `scripts/backup-postgres.js` + `scripts/test-backup-restore.js` |
+> | P-03 | Sin rate limiting en rutas públicas ni `trust proxy` | **Resuelto** | `rate-limit.middleware.ts` + `TRUST_PROXY=1` en `env.ts`/`app.ts` |
+> | P-04 | Scripts heredados riesgosos en `migrations/` | **Resuelto** | Eliminados los 11 ejecutores/SQL heredados inseguros (`fix_accept_terms.ts`, `run_seed.ts`, etc.) |
+> | P-05 | Radar/Feed sin desplegar en producción | **Diferido por ADR-012** | Producción gratuita permanece en Opción A (`RADAR_MODE=local`, `FEED_MODE=local`) |
+> | P-06 / P-08 | Lógica duplicada de Radar entre API y servicio | **Resuelto** | Consolidada en `packages/radar-domain` (100 % cobertura + regla `radar-domain-puro`) |
+> | P-12 | Configuración de despliegue no versionada | **Resuelto** | Añadidos `render.yaml` y `apps/web/vercel.json` |
+> | P-14 | Seis pantallas web simuladas sin aviso | **Mitigado honestamente** | Avisos visibles `PrototypeNotice` y `Demo UI` preservando `localStorage` |
+> | P-15 | Token JWT en `localStorage` | **Documentado / Aceptado en alcance** | CORS cross-origin en capas Free impide cookies `HttpOnly` sin dominio compartido |
+> | P-16 | Sin pruebas de componentes web ni navegador | **Resuelto** | RTL + `jsdom` en `apps/web/tests/components.test.tsx` + Chromium en `tests/browser/journeys.e2e.test.js` |
+> | P-17 | Correo sensible a mayúsculas en login/registro | **Resuelto** | Normalización `.trim().toLowerCase()` + `LOWER(u.email)` + manejo `23505`/`23503` |
+> | P-18 | Validación laxa de decimales/tipos en Radar | **Resuelto** | Enteros estrictos `/^-?\d+$/` y validación textual en `packages/radar-domain` |
+> | P-19 | `apps/radar` montado en raíz y `localhost` en CORS prod | **Resuelto** | Retirado montaje `/` y limpiado CORS prod en `apps/radar/src/{app,config/env}.ts` |
+> | P-20 | Aceptación de términos sin exigencia en servidor | **Resuelto** | `requireTermsAccepted` (`403 ERR_TERMS_NOT_ACCEPTED`) + token renovado en `accept-terms` |
+> | P-26 | Umbrales de rendimiento Feed sin aprobar | **Abierto (Exploratorio)** | `benchmark-feed.js` permanece con `THRESHOLDS_APPROVED = false` |
+> | P-27 | `apps/feed` sin pruebas dedicadas con pool real PG | **Resuelto** | `apps/feed/tests/real/feed.pool.real.test.ts` (`npm run test:real:feed`) |
+
+> **Resumen previo (2026-11-23):** Confirmar configuración/despliegue desde paneles, validar en staging/plataforma real el rendimiento del proxy optimizado (`d616f9b`, que ya cumple localmente con -14,8 % en *loopback*, pendiente con red real), decidir presupuesto sin suspensión, autorizar por separado despliegue y activación, y ejecutar 14 días reales de observación. Los arreglos Redis (F-3/F-4) ya están fusionados en `main`; no duplicar su PR. La caída PostgreSQL previa sigue sin causa confirmada y no autoriza restaurar datos.
 
 Acciones abiertas, verificadas el 2026-10-30 y actualizadas el 2026-11-23 con el [cierre de la etapa 4](../migracion/ETAPA_04_CIERRE_VALIDACION_RADAR.md). Este documento registra hallazgos: **no corrige código**. Los identificadores `DT` remiten a [Riesgos y deuda técnica](02-riesgos-y-deuda-tecnica.md), que conserva el catálogo completo.
 

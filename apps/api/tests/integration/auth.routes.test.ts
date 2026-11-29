@@ -331,6 +331,35 @@ describe('Auth HTTP Routes — Integration', () => {
       expect(response.status).toBe(401);
       expect(response.body.code).toBe('ERR_AUTH_INVALID_TOKEN');
     });
+
+    it('should return 401 ERR_AUTH_INVALID_TOKEN when decoded token has no user_id', async () => {
+      mockVerifyAccessToken.mockReturnValueOnce({ role: 'student' });
+
+      const response = await request(app)
+        .get('/api/v1/auth/profile-me')
+        .set('Authorization', 'Bearer malformed.claims.token');
+
+      expect(response.status).toBe(401);
+      expect(response.body.code).toBe('ERR_AUTH_INVALID_TOKEN');
+    });
+
+    it('should block business routes with 403 ERR_TERMS_NOT_ACCEPTED until terms are accepted while keeping profile-me open', async () => {
+      const noTermsPayload = { ...mockDecodedPayload, has_accepted_terms: false };
+      mockVerifyAccessToken.mockReturnValue(noTermsPayload);
+
+      const profileRes = await request(app)
+        .get('/api/v1/auth/profile-me')
+        .set('Authorization', 'Bearer no.terms.jwt');
+      expect(profileRes.status).toBe(200);
+
+      for (const path of ['/api/v1/radar/status', '/api/v1/feed', '/api/v1/matchmaking/profiles']) {
+        const res = await request(app)
+          .get(path)
+          .set('Authorization', 'Bearer no.terms.jwt');
+        expect(res.status).toBe(403);
+        expect(res.body.code).toBe('ERR_TERMS_NOT_ACCEPTED');
+      }
+    });
   });
 
   // ════════════════════════════════════════════════════════════════════════════

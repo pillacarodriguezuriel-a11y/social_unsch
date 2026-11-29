@@ -1,6 +1,6 @@
 # Métricas
 
-> Medición comparable e instrumentación actuales: [Operación de Radar](../migracion/ETAPA_05_OPERACION_RADAR.md) (§3, §4 y §7). En la ronda post-optimización (`d616f9b`, transporte HTTP/HTTPS nativo con *keep-alive* y *streaming*), los cinco criterios locales cumplieron (mediana S1 p95: 157,45 ms local vs 134,19 ms proxy, sobrecarga **-14,8 %**; pares -30,1 %, -14,8 % y +2,2 %; 0 errores en S1/S2/S3; integridad 33/33+1 en S2), con alta dispersión por equipo compartido y sin RTT de red real ([benchmark-radar-etapa5-proxy-http-2026-11-23.json](../migracion/evidencias/benchmark-radar-etapa5-proxy-http-2026-11-23.json)). Los resultados históricos previos (`723e283` y `577cca6`) se conservan como **NO CUMPLE** y no se consideran aprobados retrospectivamente. La validación en staging/plataforma real sigue pendiente.
+> **Estado vigente (2026-11-29, rama `free_tier_academic_release`, [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)):** en local, los cinco criterios de Radar cumplen en mediana sobre infraestructura desechable (p95 S1 `+2,72 %`, `0` errores), aunque con dispersión entre repeticiones (Rep. 1 individual `+21,85 %`). Los resultados de Feed son **EXPLORATORIOS** porque sus umbrales (`THRESHOLDS_APPROVED = false`, `P-26`) no han sido aprobados, y su sobrecarga en la repetición 1 (`+22,44 %`) superó el 20 % propuesto. Las comprobaciones en plataforma real son observaciones puntuales de solo lectura; el modo de producción acordado es monolito modular (`RADAR_MODE=local`, `FEED_MODE=local`) en Render Free.
 
 Separa lo que se propone medir de lo que se ha medido. Una meta no es un resultado, y una cifra solo cuenta si mide el sistema real.
 
@@ -22,7 +22,87 @@ Separa lo que se propone medir de lo que se ha medido. Una meta no es un resulta
 | Cobertura | 90 % o más en API y Radar | `npm run test:coverage` | Ver abajo |
 | Fallos de integración | 0 en CI antes de fusionar | GitHub Actions | Ver abajo |
 
-## Resultados medidos
+## Resultados medidos (release académico 2026-11-29)
+
+Medidos el 2026-11-29 sobre la rama `free_tier_academic_release` con infraestructura real local (PostgreSQL 15/16 y Redis 7 en Docker) y pruebas aisladas.
+
+### Cobertura y pruebas automáticas (`npm run verify`)
+
+Umbral exigido: 90 % en los cuatro ejes de cada workspace instrumentado (`jest --coverage`).
+
+| Workspace | Sentencias | Ramas | Funciones | Líneas | Pruebas |
+|---|---|---|---|---|---|
+| `@social-unsch/radar-domain` | 100 % | 100 % | 100 % | 100 % | 14 de 14, 2 suites |
+| `@social-unsch/feed-domain` | 98,93 % | 95,94 % | 100 % | 100 % | 79 de 79, 4 suites |
+| `@social-unsch/api` | 96,14 % | 90,94 % | 95,54 % | 97,51 % | 464 de 464, 29 suites |
+| `@social-unsch/radar` | 98,63 % | 92,92 % | 97,05 % | 99,05 % | 66 de 66, 12 suites |
+| `@social-unsch/feed` | 98,91 % | 94,04 % | 95,83 % | 99,43 % | 59 de 59, 5 suites |
+| `@social-unsch/web` (Jest + JSDOM + RTL) | Sin umbral | Sin umbral | Sin umbral | Sin umbral | 20 de 20, 3 suites |
+| Scripts (`test:operations` + `test:boundaries`) | — | — | — | — | 7 de 7 |
+
+Total dentro de `npm run verify`: **709 pruebas** (682 Jest de backend/dominios + 20 componentes web + 7 de límites/operaciones) y compilación limpia de los 7 workspaces (`build:all`). El contrato OpenAPI validado (`npm run openapi:validate`) cubre **18 rutas** sincronizadas con [openapi.json](../api/openapi.json).
+
+### Integración real, E2E HTTP y navegador real (2026-11-29)
+
+Las pruebas HTTP de backend y las de navegador real se reportan por separado:
+
+| Suite | Alcance | Resultado | Entorno |
+|---|---|---|---|
+| `npm run test:real` (`@social-unsch/api`) | Auth/normalización/términos/429, catálogos, Feed, Matchmaking, Radar contra Redis 7 y PostgreSQL 15 | **38 de 38** (5 suites) | Local (Docker) |
+| `npm run test:real:feed` (`@social-unsch/feed`) | `createFeedPool(max=10)`, migraciones 001–005, XSS, `pg_pool_error` sin fuga de secreto, caída 503/500 y recuperación 200 | **3 de 3** (1 suite) | Local (Docker) |
+| `npm run test:e2e` (HTTP backend) | Radar `local` y `proxy` (`apps/api` → `apps/radar` → Redis + PG), timeout 504, caída de procesos/dependencias, `SIGTERM` | **14 de 14** | Local (Docker) |
+| `npm run test:e2e:feed` (HTTP backend) | Feed `proxy`/`local`, matriz `RADAR_MODE × FEED_MODE`, rol mínimo PostgreSQL, 10 escrituras concurrentes, `SIGTERM` | **16 de 16** | Local (Docker) |
+| `npm run test:browser` (**navegador Chromium**) | `/register` (catálogos PG), `/login` + términos + renovación JWT + dashboard, Feed con recarga, `/radar` contra Redis real (`web` + `api` + PG + Redis) | **4 de 4** | Local (Chrome headless + Docker) |
+| `npm run test:backup` | `scripts/backup-postgres.js` + restauración y verificación de filas e integridad | **Aprobado** | Local (Docker) |
+
+### Observación puntual en producción (2026-11-29)
+
+Comprobación externa de solo lectura sobre la producción vigente (`origin/main` en Render Free y Vercel Hobby, muestra única por ruta):
+
+| Medición | Resultado |
+|---|---|
+| `GET /health/live` tras suspensión | `200` en `17 354 ms` (arranque en frío en Render Free, con cabecera `x-request-id`) |
+| `GET /health/ready` | `200` `{"status":"ready","checks":{"database":"up","radar":"up"}}` |
+| `GET /login` en Vercel Hobby | `200` en `731 ms` |
+| `social-unsch-radar.onrender.com` / `social-unsch-feed.onrender.com` | `404` (servicios independientes no desplegados) |
+
+### Rendimiento de Radar (2026-11-29, local, 3 repeticiones)
+
+Ejecutado con `scripts/benchmark-radar.js` en equipo compartido (`12th Gen Intel Core i5-12450H × 12`, Node `v24.11.1`, PostgreSQL `16-alpine`, Redis `7-alpine`, loopback sin RTT real de producción). 3 repeticiones × (`30 s` S1 + `10 s` calentamiento con 50 usuarios; `60 s` S2 a 100 rep/min; `30 s` S3 diagnóstico a 20 req/s):
+
+| Escenario | Modo | p50 (med.) | p95 (med.) | p99 (med.) | Rendimiento (med.) | Errores | Arranque en frío (med.) |
+|---|---|---|---|---|---|---|---|
+| S1 (50 usuarios, 30 s) | Local | `41,61 ms` | `117,83 ms` | `173,09 ms` | `919,6 rps` | `0` | API `1212,5 ms` |
+| S1 (50 usuarios, 30 s) | Proxy | `46,45 ms` | `121,04 ms` | `197,26 ms` | `851,8 rps` | `0` | API `842,4 ms` · Radar `565,5 ms` |
+| S2 (100 reportes/min, 60 s) | Local | — | `9,36 ms` | — | `100` req/rep | `0` | — |
+| S2 (100 reportes/min, 60 s) | Proxy | — | `10,20 ms` | — | `100` req/rep | `0` | — |
+| S3 diagnóstico (20 req/s, 30 s) | Local | `3,25 ms` | `9,01 ms` | — | `600` req/rep | `0` | — |
+| S3 diagnóstico (20 req/s, 30 s) | Proxy | `3,84 ms` | `10,45 ms` | — | `600` req/rep | `0` | — |
+
+- **Sobrecarga p95 del proxy en mediana (S1):** `+2,72 %` (`+3,21 ms`; **CUMPLE** umbral `<= 20 %`). Diagnóstico S3: `+15,93 %`.
+- **Pares individuales S1 (varianza conservada):** Rep. 1 `+21,85 %` (`123,51` vs `150,50 ms`, fuera de 20 % individualmente), Rep. 2 `+2,72 %` (`117,83` vs `121,04 ms`), Rep. 3 `-44,89 %` (`60,64` vs `33,42 ms`). Los 5 veredictos globales de Radar en local resultaron **CUMPLE**.
+
+### Rendimiento de Feed — EXPLORATORIO (2026-11-29, local, 3 repeticiones)
+
+> **AVISO — RESULTADOS EXPLORATORIOS:** los umbrales de Feed (`s1P95Ms=500`, `overheadP95Pct=20`, `s2P95Ms=500`, `THRESHOLDS_APPROVED = false`, `P-26`) no han sido aprobados por el propietario. En esta corrida `apps/api` ejecutó `RADAR_MODE=local` sin Redis activo, añadiendo ruido de reintento en segundo plano idéntico en ambos modos.
+
+Ejecutado con `scripts/benchmark-feed.js` en el mismo equipo y configuración (3 repeticiones, `seedPosts=200`):
+
+| Escenario | Modo | p50 (med.) | p95 (med.) | p99 (med.) | Rendimiento (med.) | Errores | Arranque en frío (med.) |
+|---|---|---|---|---|---|---|---|
+| S1 (50 usuarios, 30 s) | Local | `37,86 ms` | `57,96 ms` | `90,53 ms` | `1224,2 rps` | `0` | API `654,2 ms` |
+| S1 (50 usuarios, 30 s) | Proxy | `42,94 ms` | `63,42 ms` | `98,31 ms` | `1100,2 rps` | `0` | API `649,6 ms` · Feed `404,0 ms` |
+| S2 (100 publicaciones/min, 60 s) | Local | — | `15,50 ms` | — | `+100` filas/rep | `0` | — |
+| S2 (100 publicaciones/min, 60 s) | Proxy | — | `16,67 ms` | — | `+100` filas/rep | `0` | — |
+| S3 diagnóstico (20 req/s, 30 s) | Local | `3,18 ms` | `7,47 ms` | — | `600` req/rep | `0` | — |
+| S3 diagnóstico (20 req/s, 30 s) | Proxy | `3,85 ms` | `11,51 ms` | — | `600` req/rep | `0` | — |
+
+- **Sobrecarga p95 del proxy en medianas:** lecturas S1 `+9,42 %` (`+5,46 ms`), escrituras S2 `+7,54 %` (con Rep. 3 proxy en `39,33 ms` vs `15,77 ms` local), diagnóstico S3 `+53,95 %`.
+- **Pares individuales S1:** Rep. 1 `+22,44 %` (`57,96` vs `70,97 ms`, **fuera del 20 % propuesto**), Rep. 2 `+3,25 %` (`61,43` vs `63,42 ms`), Rep. 3 `+6,88 %` (`57,65` vs `61,61 ms`). El criterio exploratorio *"sobrecarga <= 20 % en TODAS las repeticiones"* resultó **NO CUMPLE (EXPLORATORIO)**.
+
+---
+
+## Resultados medidos históricos (etapas 5 a 8, 2026-10-30 / 2026-11-25)
 
 Medidos el 2026-10-30 sobre `b763885`, salvo donde se indique.
 

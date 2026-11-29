@@ -8,38 +8,36 @@ La plataforma está diseñada con una arquitectura moderna y robusta para mejora
 
 ## 📌 Estado actual y documentación
 
-> Fase vigente: [Etapa 8 — Cierre de la migración](docs/migracion/ETAPA_08_CIERRE_MIGRACION.md). Último estado de producción verificado: 2026-11-25 ([evidencias](docs/07-evaluacion-y-evolucion/07-estado-actual-y-evidencias.md)).
+> Release académico gratuito vigente: [ADR-012](docs/06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md) (verificado al 2026-11-29). Última comprobación externa de producción: 2026-11-29 ([mapa de despliegue](docs/05-despliegue-y-operacion/01-mapa-de-despliegue.md)).
 
-SOCIAL-UNSCH es un **monolito modular con dos dominios extraídos a procesos propios**. Así queda el sistema al cerrar la migración:
+SOCIAL-UNSCH es una **API modular en producción** (`apps/api` con Radar y Feed alojados internamente) acompañada de servicios independientes implementados y validados localmente (`apps/radar` y `apps/feed`), bajo una arquitectura de presupuesto cero:
 
 | Pieza | Qué es | Dónde está |
 |---|---|---|
-| `apps/web` | Aplicación web Next.js | **Desplegada** (Vercel) |
-| `apps/api` | API Express con Identidad, Catálogos, Feed, Matchmaking, Carpooling y Moderación | **Desplegada** (Render) |
-| `apps/radar` | Servicio independiente de Campus Radar (Redis) | Implementado y probado, **sin desplegar** |
-| `apps/feed` | Servicio independiente del Feed (PostgreSQL) | Implementado y probado, **sin desplegar** |
-| PostgreSQL | Datos relacionales | **Desplegado** (Supabase); compartido entre API y Feed |
-| Redis | Estado efímero del radar | **Desplegado** (Upstash) |
+| `apps/web` | Aplicación web Next.js 14 ([`vercel.json`](apps/web/vercel.json)) | **Desplegada** (Vercel Hobby) |
+| `apps/api` | API Express modular con Auth, Users, Catalogs, Radar, Feed, Matchmaking, Carpooling, OpenAPI y Swagger UI ([`render.yaml`](render.yaml)) | **Desplegada** (Render Free) |
+| `apps/radar` | Servicio independiente de Campus Radar (Redis) | Implementado, consolidado y validado localmente (**sin desplegar**) |
+| `apps/feed` | Servicio independiente del Feed (PostgreSQL) | Implementado, consolidado y validado localmente (**sin desplegar**) |
+| PostgreSQL | Datos relacionales (500 MB) | **Desplegado** (Supabase Free Nano); compartido entre API y Feed |
+| Redis | Estado efímero del radar | **Desplegado** (Upstash Free) |
 
-En producción la API sigue atendiendo Radar y Feed **en su propio proceso**: `RADAR_MODE=local` y `FEED_MODE=local` son los valores predeterminados y no se han cambiado. Activar un servicio extraído es un cambio de configuración reversible, pendiente de presupuesto y autorización.
+Por decisión deliberada ([ADR-012](docs/06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)), producción opera en modo local (`RADAR_MODE=local`, `FEED_MODE=local`, `TRUST_PROXY=1`, `DB_POOL_MAX=15`) para evitar arranques en frío encadenados y respetar la cuota mensual de 750 h-instancia compartidas en Render Free. La activación distribuida en producción queda **diferida** explícitamente.
 
-**No es una arquitectura de microservicios independientes:** `apps/feed` comparte la base de datos de la API y lee la tabla `users`. Es un proceso independiente sobre datos compartidos ([detalle](docs/02-arquitectura-software/06-datos-y-propiedad-por-dominio.md#acceso-a-datos-de-los-servicios-extraídos)).
+**No es una arquitectura de microservicios independientes:** `apps/feed` comparte PostgreSQL con la API y lee la tabla `users` ([detalle](docs/02-arquitectura-software/06-datos-y-propiedad-por-dominio.md#acceso-a-datos-de-los-servicios-extraídos)).
 
 | Área funcional | Estado |
 |---|---|
-| Registro, inicio de sesión, catálogos | Implementado |
-| Campus Radar | Implementado en la API. Servicio `apps/radar` y proxy reversible: código en `main`, sin desplegar |
-| Feed de publicaciones | Implementado en la API. Servicio `apps/feed` y proxy reversible: código en `main`, sin desplegar. Los filtros existen en la API; la pantalla aún no los usa |
-| Matchmaking | Parcial: descubrir e interactuar funcionan; no hay API para crear perfiles ni proyectos |
-| Carpooling | Parcial: la API existe y está probada; la pantalla usa datos del navegador |
-| Wiki-banco, moderación, marketplace, empleo, ajustes | Simulado en el navegador; sin API |
+| Registro, inicio de sesión, catálogos, aceptación de términos (`ERR_TERMS_NOT_ACCEPTED`) | Implementado y verificado end-to-end |
+| Campus Radar | Implementado en `@social-unsch/radar-domain`. En producción corre en `apps/api`; `apps/radar` validado localmente |
+| Feed de publicaciones | Implementado en `@social-unsch/feed-domain`. En producción corre en `apps/api`; `apps/feed` validado localmente |
+| Matchmaking | Parcial: descubrir (`GET /profiles`), afinidad (`POST /score`) e interactuar (`POST /interact`) funcionan en API; tarjetas web muestran aviso demostrativo en habilidades |
+| Carpooling | Parcial: API transaccional probada (`/api/v1/carpooling*`); pantalla web señalizada como vista previa en `localStorage` |
+| Wiki-banco, moderación, marketplace, empleo, ajustes | Prototipos locales en `localStorage` con avisos explícitos (`PrototypeNotice`) en UI |
 
-La descripción de módulos que sigue presenta la visión del producto. Qué parte está construida se detalla, con evidencia, en la documentación:
-
-- **[Documentación arquitectónica](docs/README.md)**: análisis, arquitectura actual, de transición y objetivo, diseño, modelo C4, despliegue, decisiones y plan de migración.
-- [Inventario de implementación](docs/07-evaluacion-y-evolucion/01-inventario-de-implementacion.md): estado de cada funcionalidad.
-- [Estrategia e informes de migración](docs/migracion/README.md): etapas 1 a 8, con la aclaración de por qué el plan y lo ejecutado numeran distinto las etapas 6 a 8.
-- Decisiones arquitectónicas: [ADR-008 (Radar)](docs/06-decisiones-arquitectonicas/ADR-008-extraccion-radar-servicio-independiente.md), [ADR-010 (Feed)](docs/06-decisiones-arquitectonicas/ADR-010-extraccion-feed-servicio-independiente.md) y [ADR-011 (alcance final y cierre)](docs/06-decisiones-arquitectonicas/ADR-011-cierre-de-la-migracion-y-alcance-final.md).
+- **[Documentación arquitectónica](docs/README.md)**: análisis, arquitectura, C4, despliegue, decisiones, OpenAPI y métricas.
+- **[Especificación OpenAPI y Swagger UI](docs/api/openapi.json)**: especificación exportada en `docs/api/openapi.json`; con la API en ejecución (`npm run dev`), abrir Swagger UI en `http://localhost:3000/api/docs` y obtener el JSON en bruto desde `http://localhost:3000/api/openapi.json` (regenerar/validar con `npm run openapi:export` y `npm run openapi:validate`).
+- [Inventario de implementación](docs/07-evaluacion-y-evolucion/01-inventario-de-implementacion.md) y [pendientes](docs/07-evaluacion-y-evolucion/08-pendientes.md).
+- Decisiones arquitectónicas: [ADR-008 (Radar)](docs/06-decisiones-arquitectonicas/ADR-008-extraccion-radar-servicio-independiente.md), [ADR-010 (Feed)](docs/06-decisiones-arquitectonicas/ADR-010-extraccion-feed-servicio-independiente.md), [ADR-011](docs/06-decisiones-arquitectonicas/ADR-011-cierre-de-la-migracion-y-alcance-final.md) y [ADR-012 (Cierre gratuito)](docs/06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md).
 
 ### Estructura del repositorio
 
@@ -48,13 +46,14 @@ Monorepo con npm workspaces y lockfile único:
 | Ruta | Contenido |
 |---|---|
 | `apps/web` | Aplicación web Next.js (`@social-unsch/web`) |
-| `apps/api` | API Express (`@social-unsch/api`), auth, catálogos, carpooling, matchmaking y modos local/proxy de Radar y Feed |
+| `apps/api` | API Express (`@social-unsch/api`), OpenAPI/Swagger, rate limit, auth y modos local/proxy |
 | `apps/radar` | Servicio independiente de Campus Radar (`@social-unsch/radar`) |
 | `apps/feed` | Servicio independiente de Feed (`@social-unsch/feed`) |
-| `packages/contracts` | Contratos de intercambio de Radar, Feed y formato de error (Zod) |
-| `packages/feed-domain` | Dominio Feed compartido (puertos, servicio, repositorio SQL y manejadores HTTP sin dependencias de ejecución) |
-| `scripts` | Arranque conjunto, límites arquitectónicos, sondas operativas y benchmarks de Radar y Feed |
-| `docs` | Documentación arquitectónica e informes de migración |
+| `packages/contracts` | Contratos compartidos de Radar, Feed y error (Zod) |
+| `packages/radar-domain` | Dominio Radar compartido (validación estricta, servicio, Lua Redis y manejadores HTTP puros) |
+| `packages/feed-domain` | Dominio Feed compartido (puertos, servicio, SQL y manejadores HTTP puros) |
+| `scripts` | Límites arquitectónicos, benchmarks, sondas, respaldo (`backup-postgres.js`) y prueba de restauración (`test-backup-restore.js`) |
+| `docs` | Documentación arquitectónica, OpenAPI JSON e informes |
 
 ---
 
@@ -133,25 +132,32 @@ Monorepo con npm workspaces y lockfile único:
         ALLOW_DEMO_SEED=true npm run db:seed:demo
         ```
 
-4.  **Pruebas Automatizadas**:
-    *   **Suite con dobles de prueba, contrato de Radar y frontend (umbral de cobertura del 90 % en la API)**:
+4.  **Pruebas Automatizadas y Documentación API**:
+    *   **Suite con dobles de prueba, contrato de Radar/Feed, OpenAPI y componentes web (umbral >= 90 %)**:
         ```bash
         npm test
         npm run test:coverage
+        npm run openapi:validate
         ```
-    *   **Verificación completa** (límites, tipos, cobertura, pruebas del frontend y compilaciones):
+    *   **Verificación completa** (límites, tipos, cobertura, frontend y compilaciones):
         ```bash
         npm run verify
         ```
-    *   **Suite de Integración Real (PostgreSQL 15 y Redis 7 Aislados)**:
+    *   **Suites con PostgreSQL y Redis reales en Docker** (API, pool de Feed, E2E HTTP, navegador Chromium y respaldo/restauración):
         ```bash
         npm run test:real
+        npm run test:real:feed
+        npm run test:e2e
+        npm run test:e2e:feed
+        npm run test:browser
+        npm run test:backup
         ```
+    *   **Swagger UI y OpenAPI en bruto**: al ejecutar `npm run dev` (o contra producción en `https://social-unsch.onrender.com`), abrir `GET /api/docs` para Swagger UI y `GET /api/openapi.json` para la especificación JSON sin secretos; exportar/validar offline con `npm run openapi:export` y `npm run openapi:validate`.
 
 5.  **Compilación y salud**:
     *   `npm run build` (API), `npm run build:frontend` (web) o `npm run build:all`.
     *   `GET /health/live` y `GET /health/ready` en la API.
-    *   Los ajustes de Vercel y Render para esta estructura están en la [etapa 3 §9](docs/migracion/ETAPA_03_PREPARACION_SEPARACION.md#9-impacto-sobre-vercel-y-render).
+    *   Despliegue gratuito reproducible en [`render.yaml`](render.yaml) y [`apps/web/vercel.json`](apps/web/vercel.json) ([ADR-012](docs/06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)).
 
 ---
 

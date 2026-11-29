@@ -30,7 +30,7 @@ export function createAppResources(config: ServerConfig): AppResources {
   } else {
     const redis = createRedisClient(config.redisUrl);
     closers.push(() => redis.quit().catch(() => redis.disconnect()));
-    radar = createLocalRadarModule({ redis });
+    radar = createLocalRadarModule({ redis, rateLimitEnabled: config.rateLimitEnabled });
   }
   closers.push(() => pool.end());
 
@@ -58,6 +58,8 @@ export function createAppResources(config: ServerConfig): AppResources {
       radar,
       feedRouter,
       allowedOrigins: config.allowedOrigins,
+      trustProxy: config.trustProxy,
+      rateLimitEnabled: config.rateLimitEnabled,
       readinessChecks: [
         {
           name: 'database',

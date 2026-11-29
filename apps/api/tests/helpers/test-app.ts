@@ -35,14 +35,18 @@ export interface TestAppOptions {
   feedRouter?: Router;
   readinessChecks?: DependencyCheck[];
   allowedOrigins?: string[];
+  trustProxy?: number | boolean;
+  rateLimitEnabled?: boolean;
 }
 
 export function createTestApp(options: TestAppOptions = {}): Application {
   const redis = (options.redis ?? createFakeRedis()) as LocalRadarDependencies['redis'];
   return createApp({
-    radar: options.radar ?? createLocalRadarModule({ redis }),
+    radar: options.radar ?? createLocalRadarModule({ redis, rateLimitEnabled: options.rateLimitEnabled }),
     feedRouter: options.feedRouter ?? createFeedRouter({ pool: pool as any }),
     readinessChecks: options.readinessChecks ?? [],
     allowedOrigins: options.allowedOrigins,
+    trustProxy: options.trustProxy,
+    rateLimitEnabled: options.rateLimitEnabled,
   });
 }

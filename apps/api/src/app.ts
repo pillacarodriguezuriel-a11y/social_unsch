@@ -1,7 +1,8 @@
 import express, { Application, Router } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
-import authRoutes from './modules/auth/auth.routes';
+import swaggerUi from 'swagger-ui-express';
+import { createAuthRouter } from './modules/auth/auth.routes';
 import usersRoutes from './modules/users/users.routes';
 import matchmakingRoutes from './modules/matchmaking/matchmaking.routes';
 import carpoolingRoutes from './modules/carpooling/carpooling.routes';
@@ -11,6 +12,7 @@ import { createHealthRouter, DependencyCheck } from './health/health.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
 import { createApiLoggingMiddleware } from './middlewares/logging.middleware';
 import { resolveAllowedOrigins } from './config/env';
+import { getOpenApiDocument } from './docs/openapi';
 
 /** Prefijo bajo el que se monta el radar, sea local o proxy. El frontend no cambia. */
 export const RADAR_MOUNT_PATH = '/api/v1/radar';
@@ -27,6 +29,10 @@ export interface AppDependencies {
   readinessChecks: DependencyCheck[];
   /** Orígenes CORS permitidos. Si se omite, se calculan desde el entorno como antes. */
   allowedOrigins?: string[];
+  /** Configuración de `trust proxy` para Express (`false` en desarrollo, `1` en Render). */
+  trustProxy?: number | boolean;
+  /** Activa o desactiva los limitadores de tasa en memoria (`true` por defecto). */
+  rateLimitEnabled?: boolean;
 }
 
 /**
@@ -36,6 +42,10 @@ export interface AppDependencies {
 export function createApp(deps: AppDependencies): Application {
   const app: Application = express();
   const allowedOrigins = deps.allowedOrigins ?? resolveAllowedOrigins(process.env);
+  const trustProxy = deps.trustProxy ?? (process.env.NODE_ENV === 'production' ? 1 : false);
+  const rateLimitEnabled = deps.rateLimitEnabled ?? process.env.RATE_LIMIT_ENABLED !== 'false';
+
+  app.set('trust proxy', trustProxy);
 
   // Middleware de seguridad Helmet
   app.use(helmet());
@@ -45,6 +55,31 @@ export function createApp(deps: AppDependencies): Application {
 
   // Salud: fuera de /api/v1 y antes de CORS (la consulta la plataforma, no el navegador)
   app.use('/health', createHealthRouter(deps.readinessChecks));
+
+  // Documentación OpenAPI y Swagger UI pública (antes de CORS para consulta directa en navegador)
+  app.get('/api/openapi.json', (_req, res) => {
+    res.setHeader('Content-Type', 'application/json; charset=utf-8');
+    res.status(200).json(getOpenApiDocument());
+  });
+  app.use(
+    '/api/docs',
+    helmet({
+      contentSecurityPolicy: {
+        directives: {
+          defaultSrc: ["'self'"],
+          scriptSrc: ["'self'", "'unsafe-inline'"],
+          styleSrc: ["'self'", "'unsafe-inline'"],
+          imgSrc: ["'self'", 'data:'],
+          upgradeInsecureRequests: null,
+        },
+      },
+    }),
+    swaggerUi.serve,
+    swaggerUi.setup(getOpenApiDocument(), {
+      customSiteTitle: 'SOCIAL-UNSCH API — Documentación OpenAPI',
+      swaggerOptions: { persistAuthorization: false },
+    })
+  );
 
   app.use(
     cors({
@@ -66,7 +101,7 @@ export function createApp(deps: AppDependencies): Application {
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
 
-  app.use('/api/v1/auth', authRoutes);
+  app.use('/api/v1/auth', createAuthRouter({ rateLimitEnabled }));
   app.use('/api/v1/users', usersRoutes);
   // Punto de montaje reemplazable del radar (ADR-007)
   app.use(RADAR_MOUNT_PATH, deps.radar.router);

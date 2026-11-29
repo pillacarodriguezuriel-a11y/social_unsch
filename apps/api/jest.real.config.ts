@@ -6,6 +6,7 @@ const config: Config = {
   moduleNameMapper: {
     '^@social-unsch/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
     '^@social-unsch/feed-domain$': '<rootDir>/../../packages/feed-domain/src/index.ts',
+    '^@social-unsch/radar-domain$': '<rootDir>/../../packages/radar-domain/src/index.ts',
   },
 
 
@@ -20,7 +21,7 @@ const config: Config = {
   },
 
   testMatch: [
-    '<rootDir>/tests/real/**/*.real.test.ts',
+    '**/tests/real/**/*.real.test.ts',
   ],
 
   setupFiles: ['<rootDir>/tests/real/helpers/setup-env.ts'],

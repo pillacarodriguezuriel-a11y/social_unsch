@@ -29,7 +29,10 @@ async function main(): Promise<void> {
       ')'
   );
 
+  let shuttingDown = false;
   const shutdown = (signal: string) => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.log('[Server]: Señal ' + signal + ' recibida. Cerrando servidor y conexiones...');
     const force = setTimeout(() => {
       console.error('[Server]: El cierre ordenado excedió el tiempo límite; se fuerza la salida.');

@@ -41,9 +41,9 @@ const mockVerify = verifyAccessToken as jest.Mock;
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
 
-const driverId = 'driver-uuid-cp-0001';
-const passengerId = 'passenger-uuid-cp-0001';
-const routeId = 'route-uuid-cp-0001';
+const driverId = '11111111-1111-4111-8111-111111111111';
+const passengerId = '22222222-2222-4222-8222-222222222222';
+const routeId = '33333333-3333-4333-8333-333333333333';
 
 const driverPayload: TokenPayload = {
   jti: 'jti-driver', user_id: driverId, role: 'student',
@@ -261,7 +261,7 @@ describe('Carpooling HTTP Routes — Integration', () => {
       expect(response.body.code).toBe('ERR_AUTH_TOKEN_MISSING');
     });
 
-    it('should return 401 ERR_AUTH_UNAUTHORIZED when passenger token lacks user_id', async () => {
+    it('should return 401 ERR_AUTH_INVALID_TOKEN when passenger token lacks user_id', async () => {
       mockVerify.mockReturnValueOnce({ ...passengerPayload, user_id: undefined as any });
 
       const response = await request(app)
@@ -269,7 +269,30 @@ describe('Carpooling HTTP Routes — Integration', () => {
         .set('Authorization', 'Bearer valid.token');
 
       expect(response.status).toBe(401);
-      expect(response.body.code).toBe('ERR_AUTH_UNAUTHORIZED');
+      expect(response.body.code).toBe('ERR_AUTH_INVALID_TOKEN');
+    });
+
+    it('should return 400 ERR_VALIDATION_INVALID_FIELDS when route_id is not a valid UUID', async () => {
+      mockVerify.mockReturnValueOnce(passengerPayload);
+
+      const response = await request(app)
+        .post('/api/v1/carpooling/not-a-uuid/request')
+        .set('Authorization', 'Bearer valid.token');
+
+      expect(response.status).toBe(400);
+      expect(response.body.code).toBe('ERR_VALIDATION_INVALID_FIELDS');
+      expect(mockQuery).not.toHaveBeenCalled();
+    });
+
+    it('should return 403 ERR_TERMS_NOT_ACCEPTED when terms are not accepted', async () => {
+      mockVerify.mockReturnValueOnce({ ...passengerPayload, has_accepted_terms: false });
+
+      const response = await request(app)
+        .post(`/api/v1/carpooling/${routeId}/request`)
+        .set('Authorization', 'Bearer valid.token');
+
+      expect(response.status).toBe(403);
+      expect(response.body.code).toBe('ERR_TERMS_NOT_ACCEPTED');
     });
 
     it('should return 500 on unexpected database error', async () => {
@@ -316,7 +339,7 @@ describe('Carpooling HTTP Routes — Integration', () => {
       expect(response.body.data.status).toBe('SEAT_CONFIRMED');
     });
 
-    it('should return 401 ERR_AUTH_UNAUTHORIZED when driver token lacks user_id', async () => {
+    it('should return 401 ERR_AUTH_INVALID_TOKEN when driver token lacks user_id', async () => {
       mockVerify.mockReturnValueOnce({ ...driverPayload, user_id: undefined as any });
 
       const response = await request(app)
@@ -326,7 +349,25 @@ describe('Carpooling HTTP Routes — Integration', () => {
         .set('Content-Type', 'application/json');
 
       expect(response.status).toBe(401);
-      expect(response.body.code).toBe('ERR_AUTH_UNAUTHORIZED');
+      expect(response.body.code).toBe('ERR_AUTH_INVALID_TOKEN');
+    });
+
+    it('should return 400 ERR_VALIDATION_INVALID_FIELDS when confirm route_id or passenger_id is not a UUID', async () => {
+      mockVerify.mockReturnValueOnce(driverPayload);
+      const badRouteRes = await request(app)
+        .patch('/api/v1/carpooling/bad-route-id/confirm')
+        .send(validConfirmBody)
+        .set('Authorization', 'Bearer driver.token');
+      expect(badRouteRes.status).toBe(400);
+      expect(badRouteRes.body.code).toBe('ERR_VALIDATION_INVALID_FIELDS');
+
+      mockVerify.mockReturnValueOnce(driverPayload);
+      const badPassengerRes = await request(app)
+        .patch(`/api/v1/carpooling/${routeId}/confirm`)
+        .send({ passenger_id: 'not-a-uuid' })
+        .set('Authorization', 'Bearer driver.token');
+      expect(badPassengerRes.status).toBe(400);
+      expect(badPassengerRes.body.code).toBe('ERR_VALIDATION_INVALID_FIELDS');
     });
 
     it('should return 400 when passenger_id is missing from body', async () => {

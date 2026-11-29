@@ -30,7 +30,7 @@ import { createFakeRedis, createTestApp } from '../helpers/test-app';
 
 const mockVerify = verifyAccessToken as jest.Mock;
 const redis = createFakeRedis();
-const app = createTestApp({ redis });
+const app = createTestApp({ redis, rateLimitEnabled: false });
 
 const AUTH = 'Bearer token.de.prueba';
 const tokenPayload = {
@@ -180,9 +180,11 @@ describe(`${RADAR_ROUTES.report.method} ${RADAR_ROUTES.report.path}`, () => {
   it.each([
     [{}, 'ERR_VALIDATION_INVALID_FIELDS'],
     [{ node: 'comedor' }, 'ERR_VALIDATION_INVALID_FIELDS'],
+    [{ node: 'comedor', status: 50 }, 'ERR_VALIDATION_INVALID_FIELDS'],
     [{ node: 'gimnasio', status: 'fluid' }, 'ERR_RADAR_INVALID_NODE'],
     [{ node: 'comedor', status: 'lleno' }, 'ERR_RADAR_INVALID_STATUS'],
     [{ node: 'biblioteca_floor_1', status: '120' }, 'ERR_RADAR_INVALID_STATUS'],
+    [{ node: 'biblioteca_floor_1', status: '50.5' }, 'ERR_RADAR_INVALID_STATUS'],
   ] as const)('cuerpo %j responde 400 %s', async (payload, code) => {
     const res = await request(app).post(RADAR_ROUTES.report.path).set('Authorization', AUTH).send(payload);
     expect(res.status).toBe(400);

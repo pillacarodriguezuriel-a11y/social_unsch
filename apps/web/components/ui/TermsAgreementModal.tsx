@@ -22,10 +22,13 @@ export function TermsAgreementModal({ onAcceptSuccess }: TermsAgreementModalProp
     setError(null);
     try {
       // Llamada al endpoint PATCH de persistencia
-      await api.patch('/users/accept-terms');
+      const response = await api.patch('/users/accept-terms');
 
       // Actualizar el token y el perfil localmente
       if (typeof window !== 'undefined') {
+        if (response.data?.access_token) {
+          localStorage.setItem('token', response.data.access_token);
+        }
         const userStr = localStorage.getItem('user');
         if (userStr) {
           const userObj = JSON.parse(userStr);

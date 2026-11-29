@@ -1,0 +1,2632 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "SOCIAL-UNSCH API",
+    "version": "1.0.0",
+    "description": "Documentación OpenAPI de la API pública de SOCIAL-UNSCH (release académico gratuito). En producción opera como API modular en Render Free con dominios Radar y Feed alojados internamente (RADAR_MODE=local, FEED_MODE=local)."
+  },
+  "servers": [
+    {
+      "url": "http://localhost:3000",
+      "description": "Entorno local de desarrollo"
+    },
+    {
+      "url": "https://social-unsch.onrender.com",
+      "description": "Producción gratuita (Render Free)"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Health",
+      "description": "Sondas operacionales de vida y disponibilidad"
+    },
+    {
+      "name": "Documentation",
+      "description": "Especificación OpenAPI en bruto"
+    },
+    {
+      "name": "Auth",
+      "description": "Registro, autenticación RS256 y contexto de sesión"
+    },
+    {
+      "name": "Users",
+      "description": "Consentimiento de términos y condiciones"
+    },
+    {
+      "name": "Catalogs",
+      "description": "Facultades, escuelas profesionales y pabellones"
+    },
+    {
+      "name": "Radar",
+      "description": "Campus Radar (estado en tiempo real y reportes)"
+    },
+    {
+      "name": "Feed",
+      "description": "Tablón académico estudiantil"
+    },
+    {
+      "name": "Matchmaking",
+      "description": "Emparejamiento de equipos académicos"
+    },
+    {
+      "name": "Carpooling",
+      "description": "Movilidad universitaria compartida"
+    }
+  ],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "description": "Token JWT firmado con RS256 emitido por POST /api/v1/auth/login o renovado en PATCH /api/v1/users/accept-terms."
+      }
+    },
+    "schemas": {
+      "ErrorResponse": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^ERR_[A-Z0-9_]+$"
+          }
+        },
+        "required": [
+          "error",
+          "message",
+          "code"
+        ],
+        "additionalProperties": false
+      },
+      "HealthLiveResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ok"
+            ]
+          }
+        },
+        "required": [
+          "status"
+        ]
+      },
+      "HealthReadyResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "degraded",
+              "unavailable"
+            ]
+          },
+          "checks": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string",
+              "enum": [
+                "up",
+                "down"
+              ]
+            }
+          }
+        },
+        "required": [
+          "status",
+          "checks"
+        ]
+      },
+      "RegisterRequest": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 200,
+            "pattern": "^[A-Za-zÁÉÍÓÚáéíóúÑñ\\s]+$"
+          },
+          "email": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._%+-]+@unsch\\.edu\\.pe$"
+          },
+          "password": {
+            "type": "string",
+            "minLength": 8,
+            "pattern": "[A-Z]"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "alumnus",
+              "professor"
+            ]
+          },
+          "professional_school_id": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "current_academic_cycle": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 12
+          }
+        },
+        "required": [
+          "full_name",
+          "email",
+          "password",
+          "role"
+        ]
+      },
+      "RegisterResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "user_id"
+        ]
+      },
+      "LoginRequest": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9._%+-]+@unsch\\.edu\\.pe$"
+          },
+          "password": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "AuthUserSummary": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "alumnus",
+              "professor",
+              "administrator"
+            ]
+          },
+          "school_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "current_academic_cycle": {
+            "type": "integer",
+            "nullable": true
+          },
+          "credits_balance": {
+            "type": "number"
+          },
+          "has_accepted_terms": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "email",
+          "role",
+          "school_id",
+          "current_academic_cycle",
+          "credits_balance",
+          "has_accepted_terms"
+        ]
+      },
+      "LoginResponse": {
+        "type": "object",
+        "properties": {
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          },
+          "user": {
+            "$ref": "#/components/schemas/AuthUserSummary"
+          }
+        },
+        "required": [
+          "access_token",
+          "token_type",
+          "expires_in",
+          "user"
+        ]
+      },
+      "JwtUserContext": {
+        "type": "object",
+        "properties": {
+          "jti": {
+            "type": "string"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "student",
+              "alumnus",
+              "professor",
+              "administrator"
+            ]
+          },
+          "school_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "has_accepted_terms": {
+            "type": "boolean"
+          },
+          "facultad_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "escuela_id": {
+            "type": "integer",
+            "nullable": true
+          },
+          "ciclo": {
+            "type": "integer",
+            "nullable": true
+          },
+          "iat": {
+            "type": "number"
+          },
+          "exp": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "user_id",
+          "role",
+          "school_id",
+          "has_accepted_terms",
+          "facultad_id",
+          "escuela_id",
+          "ciclo"
+        ]
+      },
+      "ProfileMeResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "user": {
+            "$ref": "#/components/schemas/JwtUserContext"
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "user"
+        ]
+      },
+      "AcceptTermsResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "access_token": {
+            "type": "string"
+          },
+          "token_type": {
+            "type": "string",
+            "enum": [
+              "Bearer"
+            ]
+          },
+          "expires_in": {
+            "type": "integer",
+            "minimum": 0,
+            "exclusiveMinimum": true
+          }
+        },
+        "required": [
+          "success",
+          "message"
+        ]
+      },
+      "FacultyCatalogItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "abbreviation": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "abbreviation"
+        ]
+      },
+      "SchoolCatalogItem": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "faculty_id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "faculty_id",
+          "name",
+          "code"
+        ]
+      },
+      "PavilionCatalogItem": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "name"
+        ]
+      },
+      "CatalogsResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "faculties": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/FacultyCatalogItem"
+                }
+              },
+              "schools": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/SchoolCatalogItem"
+                }
+              },
+              "pavilions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/components/schemas/PavilionCatalogItem"
+                }
+              }
+            },
+            "required": [
+              "faculties",
+              "schools",
+              "pavilions"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "SchoolsResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SchoolCatalogItem"
+            }
+          }
+        },
+        "required": [
+          "success",
+          "data"
+        ]
+      },
+      "RadarStatusResponse": {
+        "type": "object",
+        "properties": {
+          "comedor": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "is_definite": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "status",
+              "is_definite"
+            ],
+            "additionalProperties": false
+          },
+          "rectorado": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "is_definite": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "status",
+              "is_definite"
+            ],
+            "additionalProperties": false
+          },
+          "biblioteca": {
+            "type": "object",
+            "properties": {
+              "floor_1": {
+                "type": "object",
+                "properties": {
+                  "occupancy": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "indefinido"
+                        ]
+                      }
+                    ]
+                  },
+                  "is_definite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "occupancy",
+                  "is_definite"
+                ],
+                "additionalProperties": false
+              },
+              "floor_2": {
+                "type": "object",
+                "properties": {
+                  "occupancy": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "indefinido"
+                        ]
+                      }
+                    ]
+                  },
+                  "is_definite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "occupancy",
+                  "is_definite"
+                ],
+                "additionalProperties": false
+              },
+              "floor_3": {
+                "type": "object",
+                "properties": {
+                  "occupancy": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "indefinido"
+                        ]
+                      }
+                    ]
+                  },
+                  "is_definite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "occupancy",
+                  "is_definite"
+                ],
+                "additionalProperties": false
+              },
+              "floor_4": {
+                "type": "object",
+                "properties": {
+                  "occupancy": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "string",
+                        "enum": [
+                          "indefinido"
+                        ]
+                      }
+                    ]
+                  },
+                  "is_definite": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "occupancy",
+                  "is_definite"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "floor_1",
+              "floor_2",
+              "floor_3",
+              "floor_4"
+            ],
+            "additionalProperties": false
+          },
+          "campus_alert": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string"
+              },
+              "is_definite": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "status",
+              "is_definite"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "comedor",
+          "rectorado",
+          "biblioteca",
+          "campus_alert"
+        ],
+        "additionalProperties": false
+      },
+      "RadarReportRequest": {
+        "type": "object",
+        "properties": {
+          "node": {
+            "type": "string",
+            "enum": [
+              "comedor",
+              "rectorado",
+              "biblioteca_floor_1",
+              "biblioteca_floor_2",
+              "biblioteca_floor_3",
+              "biblioteca_floor_4",
+              "campus_alert"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "node",
+          "status"
+        ]
+      },
+      "RadarReportResponse": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "updated": {
+                "type": "boolean",
+                "enum": [
+                  true
+                ]
+              },
+              "current_status": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "message",
+              "updated",
+              "current_status"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "updated": {
+                "type": "boolean",
+                "enum": [
+                  false
+                ]
+              },
+              "votes_current": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "votes_required": {
+                "type": "number",
+                "enum": [
+                  3
+                ]
+              }
+            },
+            "required": [
+              "message",
+              "updated",
+              "votes_current",
+              "votes_required"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "FeedListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "user_id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "faculty_id": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "professional_school_id": {
+                  "type": "integer",
+                  "nullable": true
+                },
+                "content": {
+                  "type": "string"
+                },
+                "is_visible": {
+                  "type": "boolean"
+                },
+                "created_at": {
+                  "type": "string"
+                },
+                "author_name": {
+                  "type": "string"
+                },
+                "author_role": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "user_id",
+                "faculty_id",
+                "professional_school_id",
+                "content",
+                "is_visible",
+                "created_at",
+                "author_name",
+                "author_role"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "data"
+        ],
+        "additionalProperties": false
+      },
+      "FeedCreateRequest": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "minLength": 1
+          },
+          "faculty_id": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          },
+          "school_id": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "nullable": true
+              }
+            ]
+          }
+        },
+        "required": [
+          "content"
+        ]
+      },
+      "FeedCreateResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string",
+            "minLength": 1
+          },
+          "post_id": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "post_id"
+        ],
+        "additionalProperties": false
+      },
+      "MatchmakingScoreRequest": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_skills": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "minItems": 1
+          }
+        },
+        "required": [
+          "project_id",
+          "user_skills"
+        ]
+      },
+      "MatchmakingScoreResponse": {
+        "type": "object",
+        "properties": {
+          "project_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "affinity_score": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100
+          },
+          "affinity_level": {
+            "type": "string",
+            "enum": [
+              "Alta",
+              "Media",
+              "Baja"
+            ]
+          },
+          "matched_skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "missing_skills": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "project_id",
+          "affinity_score",
+          "affinity_level",
+          "matched_skills",
+          "missing_skills"
+        ]
+      },
+      "MatchmakingProfile": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "user_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "project_type": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "is_visible": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "full_name": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "user_id",
+          "project_type",
+          "description",
+          "is_visible",
+          "created_at"
+        ]
+      },
+      "MatchmakingProfilesResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MatchmakingProfile"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "MatchmakingInteractRequest": {
+        "type": "object",
+        "properties": {
+          "receiver_profile_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "like",
+              "dislike"
+            ]
+          }
+        },
+        "required": [
+          "receiver_profile_id",
+          "action"
+        ]
+      },
+      "MatchmakingInteractResponse": {
+        "type": "object",
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "match": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string"
+          },
+          "chat_channel_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "contact_info": {
+            "$ref": "#/components/schemas/MatchmakingProfile"
+          }
+        },
+        "required": [
+          "message",
+          "match",
+          "status"
+        ]
+      },
+      "CarpoolingRouteItem": {
+        "type": "object",
+        "properties": {
+          "route_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "origin_district": {
+            "type": "string"
+          },
+          "destination": {
+            "type": "string"
+          },
+          "departure_time": {
+            "type": "string"
+          },
+          "available_seats": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "price_soles": {
+            "type": "number"
+          },
+          "driver_alias": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "route_id",
+          "origin_district",
+          "destination",
+          "departure_time",
+          "available_seats",
+          "price_soles",
+          "driver_alias"
+        ]
+      },
+      "CarpoolingListResponse": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CarpoolingRouteItem"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CarpoolingRequestSeatResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "request_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "route_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SEAT_REQUESTED",
+                  "SEAT_CONFIRMED",
+                  "SEAT_REJECTED"
+                ]
+              },
+              "driver_alias": {
+                "type": "string"
+              },
+              "available_seats": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "passenger_meta": {
+                "type": "object",
+                "properties": {
+                  "first_name": {
+                    "type": "string"
+                  },
+                  "school": {
+                    "type": "string"
+                  },
+                  "cycle": {
+                    "type": "integer",
+                    "nullable": true
+                  }
+                },
+                "required": [
+                  "first_name",
+                  "school",
+                  "cycle"
+                ]
+              }
+            },
+            "required": [
+              "request_id",
+              "route_id",
+              "status",
+              "driver_alias",
+              "available_seats",
+              "passenger_meta"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "data"
+        ]
+      },
+      "CarpoolingConfirmRequest": {
+        "type": "object",
+        "properties": {
+          "passenger_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "passenger_id"
+        ]
+      },
+      "CarpoolingContactInfo": {
+        "type": "object",
+        "properties": {
+          "full_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "whatsapp_link": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "full_name",
+          "email",
+          "phone_number",
+          "whatsapp_link"
+        ]
+      },
+      "CarpoolingConfirmResponse": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "message": {
+            "type": "string"
+          },
+          "data": {
+            "type": "object",
+            "properties": {
+              "route_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "status": {
+                "type": "string",
+                "enum": [
+                  "SEAT_CONFIRMED"
+                ]
+              },
+              "driver_contact": {
+                "$ref": "#/components/schemas/CarpoolingContactInfo"
+              },
+              "passenger_contact": {
+                "$ref": "#/components/schemas/CarpoolingContactInfo"
+              }
+            },
+            "required": [
+              "route_id",
+              "status",
+              "driver_contact",
+              "passenger_contact"
+            ]
+          }
+        },
+        "required": [
+          "success",
+          "message",
+          "data"
+        ]
+      }
+    },
+    "parameters": {}
+  },
+  "paths": {
+    "/health/live": {
+      "get": {
+        "operationId": "healthLive",
+        "tags": [
+          "Health"
+        ],
+        "summary": "Liveness probe del proceso API",
+        "description": "Responde 200 inmediatamente sin consultar dependencias externas. Usado por Render para verificar que el proceso Express atiende HTTP.",
+        "responses": {
+          "200": {
+            "description": "Proceso vivo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthLiveResponse"
+                },
+                "example": {
+                  "status": "ok"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/ready": {
+      "get": {
+        "operationId": "healthReady",
+        "tags": [
+          "Health"
+        ],
+        "summary": "Readiness probe de dependencias",
+        "description": "Evalúa PostgreSQL (crítica) y Radar/Feed según el modo configurado. Devuelve 200 ready, 200 degraded si cae una dependencia no crítica (ej. Redis), o 503 unavailable si cae PostgreSQL.",
+        "responses": {
+          "200": {
+            "description": "API lista o degradada en dependencia no crítica.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReadyResponse"
+                },
+                "example": {
+                  "status": "ready",
+                  "checks": {
+                    "database": "up",
+                    "radar": "up"
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Dependencia crítica (PostgreSQL) no disponible.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReadyResponse"
+                },
+                "example": {
+                  "status": "unavailable",
+                  "checks": {
+                    "database": "down",
+                    "radar": "up"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/openapi.json": {
+      "get": {
+        "operationId": "getOpenApiSpec",
+        "tags": [
+          "Documentation"
+        ],
+        "summary": "Especificación OpenAPI 3.0.3 en formato JSON",
+        "description": "Devuelve el contrato OpenAPI autogenerado de los endpoints públicos implementados.",
+        "responses": {
+          "200": {
+            "description": "Documento JSON OpenAPI 3.0.3.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "operationId": "registerUser",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Registro público de usuario institucional",
+        "description": "Valida correo @unsch.edu.pe (normalizado a minúsculas), complejidad de contraseña y rol permitido (student, alumnus o professor). Limitado por IP en memoria.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterRequest"
+              },
+              "example": {
+                "full_name": "Estrella Quispe Flores",
+                "email": "estrella.quispe@unsch.edu.pe",
+                "password": "ClaveEjemplo2026!",
+                "role": "student",
+                "professional_school_id": 20,
+                "current_academic_cycle": 6
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Usuario creado exitosamente.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RegisterResponse"
+                },
+                "example": {
+                  "success": true,
+                  "message": "Usuario registrado exitosamente.",
+                  "user_id": "11111111-1111-4111-8111-111111111111"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Campos inválidos, correo repetido (ERR_AUTH_EMAIL_EXISTS) o rol desconocido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Intento de autoasignar rol privilegiado (ERR_AUTH_FORBIDDEN_ROLE).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos de registro desde la IP (ERR_RATE_LIMIT_EXCEEDED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "operationId": "loginUser",
+        "tags": [
+          "Auth"
+        ],
+        "summary": "Inicio de sesión institucional",
+        "description": "Autentica con correo @unsch.edu.pe normalizado y emite un token JWT RS256 de 24 horas. Limitado por IP en memoria.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "example": {
+                "email": "estrella.quispe@unsch.edu.pe",
+                "password": "ClaveEjemplo2026!"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Autenticación correcta.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginResponse"
+                },
+                "example": {
+                  "access_token": "<jwt-rs256>",
+                  "token_type": "Bearer",
+                  "expires_in": 86400,
+                  "user": {
+                    "id": "11111111-1111-4111-8111-111111111111",
+                    "full_name": "Estrella Quispe Flores",
+                    "email": "estrella.quispe@unsch.edu.pe",
+                    "role": "student",
+                    "school_id": 20,
+                    "current_academic_cycle": 6,
+                    "credits_balance": 0,
+                    "has_accepted_terms": false
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud o formato de correo inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Credenciales inválidas (ERR_AUTH_INVALID_CREDENTIALS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Demasiados intentos de inicio de sesión (ERR_RATE_LIMIT_EXCEEDED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/profile-me": {
+      "get": {
+        "operationId": "getProfileMe",
+        "tags": [
+          "Auth"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Devuelve el contexto JWT autenticado",
+        "description": "Accesible incluso antes de aceptar los términos y condiciones.",
+        "responses": {
+          "200": {
+            "description": "Contexto del token válido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProfileMeResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/accept-terms": {
+      "patch": {
+        "operationId": "acceptUserTerms",
+        "tags": [
+          "Users"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Registra aceptación de términos (Ley N° 29733) y renueva token",
+        "description": "Persiste `has_accepted_terms = true` en PostgreSQL y emite un nuevo `access_token` actualizado cuando el servicio firma tokens.",
+        "responses": {
+          "200": {
+            "description": "Términos aceptados.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AcceptTermsResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Usuario no encontrado (ERR_USER_NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalogs": {
+      "get": {
+        "operationId": "getCatalogs",
+        "tags": [
+          "Catalogs"
+        ],
+        "summary": "Catálogo académico completo (facultades, escuelas y pabellones)",
+        "responses": {
+          "200": {
+            "description": "Catálogos persistidos con identificadores reales.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CatalogsResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno al consultar PostgreSQL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/catalogs/schools": {
+      "get": {
+        "operationId": "getCatalogSchools",
+        "tags": [
+          "Catalogs"
+        ],
+        "summary": "Listado de escuelas profesionales",
+        "responses": {
+          "200": {
+            "description": "Escuelas profesionales ordenadas por nombre.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SchoolsResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno al consultar PostgreSQL.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radar/status": {
+      "get": {
+        "operationId": "getRadarStatus",
+        "tags": [
+          "Radar"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Estado consolidado del Campus Radar",
+        "description": "Devuelve ocupación de comedor, rectorado, 4 pisos de biblioteca y alerta de campus.",
+        "responses": {
+          "200": {
+            "description": "Estado actual de todos los nodos del radar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarStatusResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Servicio Radar no disponible cuando RADAR_MODE=proxy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Tiempo de espera agotado en proxy de Radar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/radar/report": {
+      "post": {
+        "operationId": "submitRadarReport",
+        "tags": [
+          "Radar"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Envía un reporte colaborativo al Campus Radar",
+        "description": "Nodos válidos: comedor, rectorado, biblioteca_floor_1, biblioteca_floor_2, biblioteca_floor_3, biblioteca_floor_4, campus_alert. Limitado por usuario verificado (30 reportes / 5 min en memoria).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RadarReportRequest"
+              },
+              "example": {
+                "node": "comedor",
+                "status": "fluid"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Voto registrado (pendiente de umbral o estado definitivo actualizado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RadarReportResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Nodo o estado inválido (ERR_RADAR_INVALID_NODE / ERR_RADAR_INVALID_STATUS).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Límite de reportes por ventana temporal superado (ERR_RATE_LIMIT_EXCEEDED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Servicio Radar no disponible cuando RADAR_MODE=proxy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Tiempo de espera agotado en proxy de Radar.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/feed": {
+      "get": {
+        "operationId": "listFeedPosts",
+        "tags": [
+          "Feed"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Lista publicaciones visibles del tablón académico",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "ID entero positivo de facultad"
+            },
+            "required": false,
+            "description": "ID entero positivo de facultad",
+            "name": "faculty_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "ID entero positivo de escuela profesional"
+            },
+            "required": false,
+            "description": "ID entero positivo de escuela profesional",
+            "name": "school_id",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Número de página (entero, por defecto 1)"
+            },
+            "required": false,
+            "description": "Número de página (entero, por defecto 1)",
+            "name": "page",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "description": "Tamaño de página (entero, máx. 50, por defecto 20)"
+            },
+            "required": false,
+            "description": "Tamaño de página (entero, máx. 50, por defecto 20)",
+            "name": "limit",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Listado paginado de publicaciones visibles.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Parámetros de consulta inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Servicio Feed no disponible cuando FEED_MODE=proxy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Tiempo de espera agotado en proxy de Feed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "operationId": "createFeedPost",
+        "tags": [
+          "Feed"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Publica un mensaje en el tablón académico",
+        "description": "Requiere contenido textual no vacío (máximo 2000 caracteres, sanitizado contra XSS).",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedCreateRequest"
+              },
+              "example": {
+                "content": "Convocatoria de grupo de estudio para Cálculo II en el pabellón A.",
+                "faculty_id": 5,
+                "school_id": 20
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Publicación creada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FeedCreateResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Contenido o identificadores académicos inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Servicio Feed no disponible cuando FEED_MODE=proxy.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Tiempo de espera agotado en proxy de Feed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matchmaking/score": {
+      "post": {
+        "operationId": "calculateMatchmakingScore",
+        "tags": [
+          "Matchmaking"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Calcula el puntaje de afinidad entre habilidades y un proyecto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchmakingScoreRequest"
+              },
+              "example": {
+                "project_id": "22222222-2222-4222-8222-222222222222",
+                "user_skills": [
+                  "TypeScript",
+                  "PostgreSQL"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Resultado de afinidad calculado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchmakingScoreResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Campos de entrada inválidos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Proyecto no encontrado o cerrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matchmaking/profiles": {
+      "get": {
+        "operationId": "getMatchmakingProfiles",
+        "tags": [
+          "Matchmaking"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Obtiene perfiles descubribles anonimizados",
+        "responses": {
+          "200": {
+            "description": "Perfiles descubribles activos.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchmakingProfilesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/matchmaking/interact": {
+      "post": {
+        "operationId": "submitMatchmakingInteraction",
+        "tags": [
+          "Matchmaking"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Envía like o dislike hacia un perfil de proyecto",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MatchmakingInteractRequest"
+              },
+              "example": {
+                "receiver_profile_id": "33333333-3333-4333-8333-333333333333",
+                "action": "like"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Interacción procesada (pendiente o match confirmado).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MatchmakingInteractResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Solicitud inválida o autolike no permitido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Perfil receptor no encontrado.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpooling": {
+      "get": {
+        "operationId": "listCarpoolingRoutes",
+        "tags": [
+          "Carpooling"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Lista rutas activas de movilidad compartida",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "description": "Filtro opcional por distrito de origen"
+            },
+            "required": false,
+            "description": "Filtro opcional por distrito de origen",
+            "name": "origin_district",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rutas activas sin datos de contacto directo (Ley N° 29733).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarpoolingListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpooling/{route_id}/request": {
+      "post": {
+        "operationId": "requestCarpoolingSeat",
+        "tags": [
+          "Carpooling"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Solicita un asiento en una ruta académica",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID de la ruta de carpooling"
+            },
+            "required": true,
+            "description": "UUID de la ruta de carpooling",
+            "name": "route_id",
+            "in": "path"
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Solicitud de asiento registrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarpoolingRequestSeatResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "UUID inválido, sin asientos, auto-reserva o solicitud duplicada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ruta no encontrada (ERR_CARPOOLING_ROUTE_NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/carpooling/{route_id}/confirm": {
+      "patch": {
+        "operationId": "confirmCarpoolingSeat",
+        "tags": [
+          "Carpooling"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "summary": "Confirma una solicitud de asiento (solo el conductor de la ruta)",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "description": "UUID de la ruta de carpooling"
+            },
+            "required": true,
+            "description": "UUID de la ruta de carpooling",
+            "name": "route_id",
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CarpoolingConfirmRequest"
+              },
+              "example": {
+                "passenger_id": "44444444-4444-4444-8444-444444444444"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Reserva confirmada y contactos revelados al conductor y pasajero.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CarpoolingConfirmResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "UUID inválido, falta passenger_id, sin asientos o estado inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Token ausente, expirado o inválido.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Términos y condiciones aún no aceptados (ERR_TERMS_NOT_ACCEPTED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ruta o solicitud no encontrada.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error interno del servidor.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

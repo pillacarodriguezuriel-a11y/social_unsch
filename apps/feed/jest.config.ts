@@ -12,9 +12,9 @@ const config: Config = {
     ],
   },
   testMatch: [
-    '<rootDir>/tests/unit/**/*.test.ts',
-    '<rootDir>/tests/integration/**/*.test.ts',
-    '<rootDir>/tests/contract/**/*.test.ts',
+    '**/tests/unit/**/*.test.ts',
+    '**/tests/integration/**/*.test.ts',
+    '**/tests/contract/**/*.test.ts',
   ],
   collectCoverageFrom: [
     'src/**/*.ts',

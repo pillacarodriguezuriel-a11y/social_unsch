@@ -125,9 +125,14 @@ export default function DashboardPage() {
 
         {/* Widget de Matchmaking Académico de prueba */}
         <div className="bg-white border border-secondary/15 rounded-2xl p-5 shadow-sm text-left flex flex-col gap-3">
-          <span className="text-xs font-bold text-primary uppercase tracking-wider block">
-            Sugerencia de Conexión
-          </span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-primary uppercase tracking-wider block">
+              Sugerencia de Conexión
+            </span>
+            <span className="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-800">
+              Demo UI
+            </span>
+          </div>
           <div className="p-3 bg-surface border border-secondary/10 rounded-xl flex flex-col gap-1.5">
             <span className="text-xs font-bold text-primary">Proyecto: "Sistema Integrado UNSCH"</span>
             <span className="text-[10px] text-neutral-gray font-medium">Buscando: Desarrollador Backend</span>

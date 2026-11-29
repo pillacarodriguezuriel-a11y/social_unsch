@@ -15,6 +15,7 @@ import {
 import { MarketplaceGrid, MarketplaceItem } from '../../../components/ui/MarketplaceGrid';
 import { Button } from '../../../components/ui/Button';
 import { Alert } from '../../../components/ui/Alert';
+import { PrototypeNotice } from '../../../components/ui/PrototypeNotice';
 
 const INITIAL_MARKETPLACE_ITEMS: MarketplaceItem[] = [
   {
@@ -218,6 +219,10 @@ export default function MarketplacePage() {
 
   return (
     <div className="flex flex-col gap-6 text-left max-w-6xl mx-auto select-none">
+      <PrototypeNotice
+        badge="Prototipo local"
+        message="Las publicaciones e interacciones del Marketplace se guardan únicamente en localStorage de este navegador y no se sincronizan con el backend."
+      />
       
       {/* Cabecera del Marketplace */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-secondary/15 pb-4">

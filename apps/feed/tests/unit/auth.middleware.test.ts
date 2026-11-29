@@ -28,7 +28,7 @@ function makeResponse() {
 }
 
 function makeValidToken(payload: Record<string, any> = {}, expiresIn: string = '1h') {
-  return jwt.sign({ user_id: 'user-auth-001', role: 'student', ...payload }, privateKey, {
+  return jwt.sign({ user_id: 'user-auth-001', role: 'student', has_accepted_terms: true, ...payload }, privateKey, {
     algorithm: 'RS256',
     expiresIn: expiresIn as any,
   });
@@ -107,5 +107,16 @@ describe('createFeedAuthGuard', () => {
     guard(req, res, next);
     expect(res.status).toHaveBeenCalledWith(401);
     expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'ERR_AUTH_INVALID_TOKEN' }));
+  });
+
+  it('should reject token with 403 ERR_TERMS_NOT_ACCEPTED when has_accepted_terms is false', () => {
+    const tokenNoTerms = makeValidToken({ has_accepted_terms: false });
+    const req = makeRequest({ headers: { authorization: `Bearer ${tokenNoTerms}` } });
+    const res = makeResponse();
+    const next = jest.fn();
+    guard(req, res, next);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ code: 'ERR_TERMS_NOT_ACCEPTED' }));
+    expect(next).not.toHaveBeenCalled();
   });
 });

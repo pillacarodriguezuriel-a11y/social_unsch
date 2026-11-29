@@ -21,15 +21,16 @@ export interface RadarModule {
 export interface LocalRadarDependencies {
   /** Cliente Redis creado por la composición; el módulo no abre conexiones por su cuenta. */
   redis: RadarRedisClient & Pick<Redis, 'ping'>;
+  rateLimitEnabled?: boolean;
 }
 
 /** Radar atendido dentro de la API (modo por defecto). */
-export function createLocalRadarModule({ redis }: LocalRadarDependencies): RadarModule {
+export function createLocalRadarModule({ redis, rateLimitEnabled }: LocalRadarDependencies): RadarModule {
   const service = new RadarService(new RadarRepository(redis));
   const controller = new RadarController(service);
   return {
     mode: 'local',
-    router: createRadarRouter(controller),
+    router: createRadarRouter(controller, undefined, { rateLimitEnabled }),
     async checkReady() {
       try {
         return (await redis.ping()) === 'PONG';

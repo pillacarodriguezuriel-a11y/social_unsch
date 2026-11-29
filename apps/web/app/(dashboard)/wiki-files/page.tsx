@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Alert } from '../../../components/ui/Alert';
+import { PrototypeNotice } from '../../../components/ui/PrototypeNotice';
 import { RepositoryEmptyState } from '../../../components/ui/RepositoryEmptyState';
 
 interface AcademicFile {
@@ -288,6 +289,10 @@ export default function WikiFilesPage() {
 
   return (
     <div className="flex flex-col gap-6 text-left max-w-5xl mx-auto select-none">
+      <PrototypeNotice
+        badge="Prototipo local"
+        message="Los archivos, descargas y créditos de Wiki-Banco se simulan en localStorage de este navegador (sin almacenamiento ni respaldo remoto en servidor)."
+      />
       
       {/* Cabecera del Módulo con Estado de Créditos */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-secondary/15 pb-4">

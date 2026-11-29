@@ -43,11 +43,22 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
       // Verificar firma del token JWT utilizando la llave pública (algoritmo RS256)
       const decodedPayload = verifyAccessToken(token);
 
+      if (!decodedPayload || typeof decodedPayload !== 'object' || typeof decodedPayload.user_id !== 'string') {
+        throw new AppError(
+          'El token provisto es inválido o no contiene una identidad de usuario válida.',
+          401,
+          'ERR_AUTH_INVALID_TOKEN'
+        );
+      }
+
       // Adjuntar el payload decodificado directamente al contexto de la solicitud
       req.user = decodedPayload;
 
       next();
     } catch (jwtError: any) {
+      if (jwtError instanceof AppError) {
+        throw jwtError;
+      }
       // Manejar de forma explícita los errores generados por la librería jsonwebtoken
       if (jwtError.name === 'TokenExpiredError') {
         throw new AppError(
@@ -66,4 +77,22 @@ export function requireAuth(req: Request, res: Response, next: NextFunction): vo
   } catch (error) {
     next(error);
   }
+}
+
+/**
+ * Exige que el usuario autenticado haya aceptado los términos y condiciones vigentes.
+ * Debe aplicarse después de `requireAuth` en los endpoints de negocio.
+ */
+export function requireTermsAccepted(req: Request, _res: Response, next: NextFunction): void {
+  if (!req.user || req.user.has_accepted_terms !== true) {
+    next(
+      new AppError(
+        'Debe aceptar los términos y condiciones de la comunidad antes de acceder a este servicio.',
+        403,
+        'ERR_TERMS_NOT_ACCEPTED'
+      )
+    );
+    return;
+  }
+  next();
 }

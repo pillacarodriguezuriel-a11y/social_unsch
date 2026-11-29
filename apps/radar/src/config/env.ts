@@ -25,7 +25,8 @@ export class RadarConfigError extends Error {
 
 export const DEFAULT_RADAR_PORT = 4001;
 export const DEFAULT_REDIS_URL = 'redis://127.0.0.1:6379';
-export const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:3000', 'http://localhost:3001', 'https://social.unsch.edu.pe'];
+export const DEFAULT_PRODUCTION_ORIGINS = ['https://social.unsch.edu.pe'];
+export const DEFAULT_ALLOWED_ORIGINS = ['http://localhost:3000', 'http://localhost:3001', ...DEFAULT_PRODUCTION_ORIGINS];
 
 type Env = Record<string, string | undefined>;
 
@@ -77,12 +78,12 @@ export function loadRadarConfig(env: Env = process.env): RadarServerConfig {
     warnings.push('REDIS_URL no está definida en producción; se intentará conectar al destino local predeterminado.');
   }
 
-  // CORS
-  let allowedOrigins = [...DEFAULT_ALLOWED_ORIGINS];
+  // CORS: en producción nunca se incluyen orígenes localhost por defecto
+  let allowedOrigins = isProduction ? [...DEFAULT_PRODUCTION_ORIGINS] : [...DEFAULT_ALLOWED_ORIGINS];
   if (present(env.ALLOWED_ORIGINS)) {
     allowedOrigins = env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean);
   } else if (isProduction) {
-    warnings.push('ALLOWED_ORIGINS no definida explícitamente en producción; usando orígenes por defecto.');
+    warnings.push('ALLOWED_ORIGINS no definida explícitamente en producción; usando solo el origen canónico de producción.');
   }
 
   if (problems.length > 0) {

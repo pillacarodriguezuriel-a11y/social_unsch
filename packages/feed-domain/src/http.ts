@@ -50,23 +50,46 @@ const invalidAcademicIds: FeedHttpResult = {
   },
 };
 
+const parseOptionalPositiveInt = (raw: unknown): number | null | 'invalid' => {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'boolean' || typeof raw === 'object') return 'invalid';
+  const trimmed = String(raw).trim();
+  if (!/^[1-9]\d*$/.test(trimmed)) return 'invalid';
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : 'invalid';
+};
+
+const parseOptionalInt = (raw: unknown): number | null | 'invalid' => {
+  if (raw === undefined || raw === null || raw === '') return null;
+  if (typeof raw === 'boolean' || typeof raw === 'object') return 'invalid';
+  const trimmed = String(raw).trim();
+  if (!/^-?\d+$/.test(trimmed)) return 'invalid';
+  const parsed = Number(trimmed);
+  return Number.isSafeInteger(parsed) ? parsed : 'invalid';
+};
+
 export class FeedHttpHandlers {
   constructor(private readonly feedService: FeedService) {}
 
   async getFeed(query: Record<string, unknown>): Promise<FeedHttpResult> {
-    const facultyId = query.faculty_id ? Number(query.faculty_id) : undefined;
-    const schoolId = query.school_id ? Number(query.school_id) : undefined;
-    const page = query.page ? Number(query.page) : 1;
-    const limit = query.limit ? Number(query.limit) : 20;
+    const parsedFaculty = parseOptionalPositiveInt(query.faculty_id);
+    const parsedSchool = parseOptionalPositiveInt(query.school_id);
+    const parsedPage = parseOptionalInt(query.page);
+    const parsedLimit = parseOptionalInt(query.limit);
 
     if (
-      (query.faculty_id && isNaN(facultyId!)) ||
-      (query.school_id && isNaN(schoolId!)) ||
-      (query.page && isNaN(page)) ||
-      (query.limit && isNaN(limit))
+      parsedFaculty === 'invalid' ||
+      parsedSchool === 'invalid' ||
+      parsedPage === 'invalid' ||
+      parsedLimit === 'invalid'
     ) {
       return invalidQuery;
     }
+
+    const facultyId = parsedFaculty === null ? undefined : parsedFaculty;
+    const schoolId = parsedSchool === null ? undefined : parsedSchool;
+    const page = parsedPage === null ? 1 : parsedPage;
+    const limit = parsedLimit === null ? 20 : parsedLimit;
 
     const posts = await this.feedService.getFeed(facultyId, schoolId, page, limit);
     return { status: 200, body: { data: posts } };
@@ -81,21 +104,18 @@ export class FeedHttpHandlers {
       school_id?: unknown;
     };
 
-    const facultyId = faculty_id ? Number(faculty_id) : null;
-    const schoolId = school_id ? Number(school_id) : null;
+    const parsedFaculty = parseOptionalPositiveInt(faculty_id);
+    const parsedSchool = parseOptionalPositiveInt(school_id);
 
-    if ((faculty_id && isNaN(facultyId!)) || (school_id && isNaN(schoolId!))) {
+    if (parsedFaculty === 'invalid' || parsedSchool === 'invalid') {
       return invalidAcademicIds;
     }
 
-    // `content` se pasa tal cual para conservar el comportamiento ya desplegado:
-    // ausente o vacío da 400 desde FeedService; un `content` no textual (por
-    // ejemplo numérico) da 500. Queda registrado en el contrato compartido.
     const newPost = await this.feedService.createPost({
       userId,
       content: content as string,
-      facultyId,
-      schoolId,
+      facultyId: parsedFaculty,
+      schoolId: parsedSchool,
     });
 
     return {

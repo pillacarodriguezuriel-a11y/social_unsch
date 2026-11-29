@@ -59,7 +59,7 @@ const THRESHOLDS = { s1P95Ms: 500, overheadP95Pct: 20, s2P95Ms: 500 };
 
 const infra = new st.Infra({ prefix: 'social_unsch_bench', pgPort: 55452, redisPort: 56399 });
 const keys = st.generateKeys();
-const token = (id) => jwt.sign({ user_id: id, role: 'student' }, keys.privateKey, { algorithm: 'RS256', expiresIn: '2h' });
+const token = (id) => jwt.sign({ user_id: id, role: 'student', has_accepted_terms: true }, keys.privateKey, { algorithm: 'RS256', expiresIn: '2h' });
 const statusTokens = Array.from({ length: 200 }, (_, i) => token(`bench-status-${i}`));
 let reportSeq = 0;
 
@@ -170,6 +170,7 @@ async function startMode(mode) {
   const api = st.apiProcess({
     port: PORTS.api, databaseUrl: infra.databaseUrl, redisUrl: infra.redisUrl, keys,
     radarMode: mode, radarTarget: mode === 'proxy' ? `http://127.0.0.1:${PORTS.radar}` : undefined,
+    rateLimitEnabled: false,
   });
   api.preload = path.join(__dirname, 'lib', 'bench-telemetry.js');
   cold.apiMs = await api.start({ readyPath: '/health/ready' });

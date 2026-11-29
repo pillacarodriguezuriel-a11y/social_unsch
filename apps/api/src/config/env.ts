@@ -24,6 +24,10 @@ export interface ServerConfig {
    * y que el servicio Feed esté desplegado y observado (Etapa 7).
    */
   feed: { mode: 'local' } | { mode: 'proxy'; target: URL; timeoutMs: number };
+  /** Saltos de proxy inverso confiables para Express (`false` en local, `1` en Render Free). */
+  trustProxy: number | false;
+  /** Controla la activación de rate limiting en memoria (`true` por defecto). */
+  rateLimitEnabled: boolean;
   warnings: string[];
 }
 
@@ -174,6 +178,26 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
 
   if (problems.length > 0) throw new ConfigError(problems);
 
+  let trustProxy: number | false = isProduction ? 1 : false;
+  if (present(env.TRUST_PROXY)) {
+    const rawTrustProxy = env.TRUST_PROXY.trim().toLowerCase();
+    if (rawTrustProxy === 'false' || rawTrustProxy === '0') {
+      trustProxy = false;
+    } else if (/^[1-5]$/.test(rawTrustProxy)) {
+      trustProxy = Number(rawTrustProxy);
+    } else {
+      throw new ConfigError([
+        "TRUST_PROXY debe ser 'false', '0' o un entero entre 1 y 5 (ej. '1' para Render). No se permite 'true'.",
+      ]);
+    }
+  }
+
+  const rateLimitEnabled =
+    !present(env.RATE_LIMIT_ENABLED) || env.RATE_LIMIT_ENABLED.trim().toLowerCase() !== 'false';
+  if (isProduction && !rateLimitEnabled) {
+    warnings.push('RATE_LIMIT_ENABLED=false desactiva la protección contra fuerza bruta y spam.');
+  }
+
   return {
     nodeEnv,
     isProduction,
@@ -183,6 +207,8 @@ export function loadServerConfig(env: Env = process.env): ServerConfig {
     redisUrl,
     radar,
     feed,
+    trustProxy,
+    rateLimitEnabled,
     warnings,
   };
 }
