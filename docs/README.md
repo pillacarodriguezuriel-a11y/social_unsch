@@ -47,7 +47,7 @@ Social-UNSCH reúne reportes del campus, publicaciones, búsqueda de compañeros
 | [Patrones de diseño](03-diseño-de-software/diseño-interno/patrones-de-diseño.md) | Repositorios, inyección de dependencias, middleware y operaciones atómicas. |
 | [Principios de diseño](03-diseño-de-software/diseño-interno/principios-de-diseño.md) | Aplicación de SOLID al reporte de Campus Radar y límites en otros módulos. |
 
-[Flujos principales](03-diseño-de-software/04-flujos-principales.md) · [Reglas de negocio](03-diseño-de-software/05-reglas-de-negocio.md) · [Errores y consistencia](03-diseño-de-software/06-errores-y-consistencia.md)
+[Flujos principales](03-diseño-de-software/04-flujos-principales.md) · [Reglas de negocio](03-diseño-de-software/05-reglas-de-negocio.md) · [Errores y consistencia](03-diseño-de-software/06-errores-y-consistencia.md) · [Especificación SDD](03-diseño-de-software/07-especificacion-sdd.md) · [Guía Sprint 2 y Sprint 3](SPRINT_2_Y_3_GUIA_ENTREGA.md)
 
 ## 4. Modelo C4
 
