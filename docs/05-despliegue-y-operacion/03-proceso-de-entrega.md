@@ -33,20 +33,22 @@ Todos están definidos en el [package.json](../../package.json) de la raíz, que
 | `npm start` | Ejecuta la API compilada | Proceso Node |
 | `npm run start:radar`, `npm run start:feed` | Ejecutan los servicios compilados | Procesos Node |
 
-### Pruebas
+### Pruebas y verificación
 
 | Comando | Qué ejecuta | Requiere |
 |---|---|---|
-| `npm test` | Pruebas del dominio de Feed, de la API, de Radar, del servicio Feed y de `lib/` del frontend | Nada externo |
-| `npm run check:boundaries` | Límites entre web, API, contratos, módulos, Radar y Feed, incluida la pureza de `feed-domain` | Nada externo |
-| `npm run verify` | Límites, tipos, cobertura, pruebas del frontend y todas las compilaciones | Nada externo |
-| `npm run test:coverage` | Lo anterior con umbral del 90 % en los cuatro ejes de `feed-domain`, API, Radar y Feed | Nada externo |
-| `npm run test:real` | Pruebas de la API contra PostgreSQL y Redis reales | Docker en ejecución; puertos 55432 y 56379 libres |
-| `npm run test:e2e` | E2E de Radar: API y Radar compilados en procesos separados | Docker; puertos 55442 y 56389 libres |
-| `npm run test:e2e:feed` | E2E de Feed en modo proxy y local, con comprobación de paridad | Docker; puerto 55443 libre |
-| `npm run bench:radar`, `npm run bench:feed` | Comparan local frente a proxy con las aplicaciones reales | Docker; resultados válidos solo para el equipo medido |
+| `npm run openapi:validate` | Verifica validez OpenAPI 3.0.3 y sincronización con [openapi.json](../api/openapi.json) | Nada externo |
+| `npm run check:boundaries` | Límites arquitectónicos (`web`, `contracts`, `api`, `radar-domain`, `feed-domain`, `radar`, `feed`) | Nada externo |
+| `npm run verify` | Operaciones, límites, tipos, cobertura >= 90 %, componentes web y compilación completa (`build:all`) | Nada externo |
+| `npm run test:real` | Pruebas de la API contra PostgreSQL 15 y Redis 7 reales | Docker |
+| `npm run test:real:feed` | Pruebas reales del pool PostgreSQL de `apps/feed` (`max=10`) y recuperación ante caída | Docker |
+| `npm run test:e2e` | E2E HTTP de Radar: API y Radar compilados en procesos separados | Docker |
+| `npm run test:e2e:feed` | E2E HTTP de Feed en modo proxy y local, matriz de modos y permisos mínimos | Docker |
+| `npm run test:browser` | 4 trayectos críticos en Chromium real (`apps/web` + `apps/api` + PG + Redis) | Docker + Chromium/Chrome |
+| `npm run test:backup` | Respaldo lógico con `scripts/backup-postgres.js` y restauración con validación de integridad | Docker |
+| `npm run bench:radar`, `npm run bench:feed` | Comparan local frente a proxy con aplicaciones y dependencias reales (3 repeticiones) | Docker (solo local) |
 
-Los comandos de E2E y de benchmark **no se ejecutan en `verify`**: necesitan Docker y duran minutos. En CI corren en los jobs `e2e-radar` y `e2e-feed`; los benchmarks son solo locales.
+Los comandos Docker y de navegador no se ejecutan dentro de `npm run verify`. En GitHub Actions ([ci.yml](../../.github/workflows/ci.yml)) corren automáticamente `verify` (con `openapi:validate`), `test-real`, `e2e-http` y `browser-e2e` en Node `20.14.0` LTS con caché `npm`, cancelación automática de corridas obsoletas y retención de artefactos de 7 días.
 
 ### Base de datos
 
@@ -61,44 +63,31 @@ Los comandos de E2E y de benchmark **no se ejecutan en `verify`**: necesitan Doc
 
 Todos los comandos `db:*` actúan sobre la base indicada en `DATABASE_URL`. **Conviene comprobar a qué base apunta esa variable antes de ejecutar cualquiera de ellos.**
 
-### Código heredado que no debe ejecutarse
+### Retirada de scripts heredados riesgosos
 
-En [src/database/migrations](../../apps/api/src/database/migrations) permanecen los ejecutores y archivos SQL anteriores a la etapa 2. No tienen comando en `package.json`, pero pueden invocarse a mano.
+En la preparación del release académico en capa gratuita (`PR #13`) se eliminaron los 11 archivos heredados anteriores a la etapa 2 (`run_seed.ts`, `seed.sql`, `run_canonical_migration.ts`, `add_canonical_data.sql`, `fix_accept_terms.ts`, `run_migration.ts`, `run_credits_migration.ts`, `run_moderation_migration.ts`, `credits_and_wiki.sql`, `matchmaking.sql` y `moderation_and_carpooling.sql`). Únicamente permanecen las migraciones versionadas de `sql/`, `migrator.ts`, `load_catalogs.ts`, `load_demo_seed.ts` (protegido) y `scripts/backup-postgres.js`.
 
-| Archivo | Riesgo |
-|---|---|
-| `run_seed.ts` con `seed.sql` | Crea o restablece cuentas de demostración, una de ellas administradora, sin las protecciones del seed nuevo |
-| `run_canonical_migration.ts` con `add_canonical_data.sql` | Borra facultades y escuelas antes de recargarlas |
-| `fix_accept_terms.ts` | Marca los términos como aceptados para todos los usuarios |
-| `run_migration.ts`, `run_credits_migration.ts`, `run_moderation_migration.ts` | Aplican el esquema sin registrarlo en `schema_migrations` |
-
-Su retirada es una tarea pendiente; ver [Riesgos y deuda técnica](../07-evaluacion-y-evolucion/02-riesgos-y-deuda-tecnica.md).
-
-## Lo que existe: flujo observado
+## Lo que existe: flujo observado (actualizado al 2026-11-29)
 
 ```mermaid
 flowchart LR
-    A["Rama de trabajo"] --> B["Pull request en GitHub"]
+    A["Rama de trabajo"] --> B["Pull request + CI (.github/workflows/ci.yml)"]
     B --> C["Fusión a main"]
-    C --> D["Vercel publica el frontend"]
-    C -. "sin verificar" .-> E["Render publica la API"]
-    C -. "manual, si hay cambios de esquema" .-> F["Migraciones"]
+    C --> D["Vercel Hobby despliega apps/web (apps/web/vercel.json)"]
+    C --> E["Render Free despliega apps/api (render.yaml)"]
+    C -. "manual antes si cambia sql/" .-> F["Migraciones Supabase (db:migrate:all)"]
 ```
 
 | Paso | Evidencia |
 |---|---|
-| Ramas y *pull requests* | Las etapas 1 y 2 se fusionaron mediante los *pull requests* 1 y 2 |
-| Publicación automática del frontend | Despliegues registrados por la integración de Vercel en GitHub |
-| Publicación de la API | La API en producción incluye código de la etapa 2; no se sabe si el despliegue fue automático o manual |
-| Migraciones | Manuales; ningún proceso las ejecuta al desplegar |
+| Ramas, CI y *pull requests* | Integración continua en verde en `main` (`PR #13`, corrida [46349289586](https://github.com/pillacarodriguezuriel-a11y/social_unsch/actions/runs/46349289586) con 4/4 jobs en éxito) |
+| Publicación automática del frontend | Vercel Bot compila y publica `apps/web` tras push/PR a `main` (`https://social-unsch-lemon.vercel.app`) |
+| Publicación de la API | Render publica `apps/api` desde `main` (`https://social-unsch.onrender.com`, verificado `/api/openapi.json` y `/api/docs/` en 200 tras el PR #13) |
+| Migraciones y respaldos | Manual mediante `npm run db:migrate:all` tras respaldo previo con `node scripts/backup-postgres.js` |
 
-Lo que **no existe**:
-
-- Integración continua: ninguna prueba se ejecuta automáticamente antes de fusionar.
-- Entorno de preproducción.
-- Coordinación entre el despliegue de la API y las migraciones.
-- Procedimiento de reversión documentado.
-- Registro de qué versión está desplegada en cada plataforma.
+Lo pendiente en entornos sin presupuesto:
+- Entorno de preproducción dedicado en la nube (compensado con suites reales + Chromium en Docker local y CI).
+- Confirmación de sincronización automática vía Blueprint `render.yaml` vs variables manuales dentro del panel privado de Render.
 
 ## Riesgo principal del flujo actual
 

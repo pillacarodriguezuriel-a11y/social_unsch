@@ -13,7 +13,7 @@ Reglas que el sistema hace cumplir, dónde se aplican y con qué garantía. La c
 | RN-05 | El correo es único | Servicio (búsqueda previa) y restricción única de la base | [auth.service.ts](../../apps/api/src/modules/auth/auth.service.ts), [001_base_schema.sql](../../apps/api/src/database/migrations/sql/001_base_schema.sql) |
 | RN-06 | El ciclo académico declarado está entre 1 y 12 | Validador de la API | [auth.validators.ts](../../apps/api/src/modules/auth/auth.validators.ts) |
 | RN-07 | La sesión dura 24 horas | Firma del token | [jwt.ts](../../apps/api/src/config/jwt.ts) |
-| RN-08 | El usuario debe aceptar los términos antes de usar la plataforma | **Solo en el navegador** | [RouteGuard.tsx](../../apps/web/components/ui/RouteGuard.tsx) |
+| RN-08 | El usuario debe aceptar los términos antes de usar la plataforma | API (`requireTermsAccepted` en `apps/api`, `apps/radar` y `apps/feed` → `403 ERR_TERMS_NOT_ACCEPTED`), renovación de JWT en `PATCH /api/v1/users/accept-terms` y navegador ([RouteGuard.tsx](../../apps/web/components/ui/RouteGuard.tsx)) | [auth.middleware.ts](../../apps/api/src/middlewares/auth.middleware.ts), [users.controller.ts](../../apps/api/src/modules/users/users.controller.ts), [RouteGuard.tsx](../../apps/web/components/ui/RouteGuard.tsx) |
 | RN-09 | Un usuario nuevo empieza con 0 créditos | Repositorio | [auth.repository.ts](../../apps/api/src/modules/auth/auth.repository.ts) |
 
 Discrepancias dentro del propio código:
@@ -25,14 +25,14 @@ Discrepancias dentro del propio código:
 
 | ID | Regla | Se aplica en | Evidencia |
 |---|---|---|---|
-| RN-10 | Solo existen siete puntos: comedor, rectorado, cuatro pisos de biblioteca y alerta de campus | Servicio | [radar.service.ts](../../apps/api/src/modules/radar/radar.service.ts) |
-| RN-11 | Cada punto admite un conjunto cerrado de estados; la biblioteca, un porcentaje de 0 a 100 | Servicio | [radar.service.ts](../../apps/api/src/modules/radar/radar.service.ts) |
-| RN-12 | Un estado se publica cuando 3 usuarios distintos lo reportan | Script atómico en Redis | [radar.repository.ts](../../apps/api/src/modules/radar/radar.repository.ts) |
-| RN-13 | Un usuario cuenta una sola vez por estado dentro de la ventana | Script atómico en Redis | [radar.repository.ts](../../apps/api/src/modules/radar/radar.repository.ts) |
-| RN-14 | Votos y estados caducan a los 15 minutos | Vigencia de las claves | [radar.repository.ts](../../apps/api/src/modules/radar/radar.repository.ts) |
-| RN-15 | Sin consenso vigente, el estado es «indefinido» | Repositorio | [radar.repository.ts](../../apps/api/src/modules/radar/radar.repository.ts) |
+| RN-10 | Solo existen siete puntos: comedor, rectorado, cuatro pisos de biblioteca y alerta de campus | Servicio compartido (`@social-unsch/radar-domain`) | [radar.service.ts](../../packages/radar-domain/src/radar.service.ts) |
+| RN-11 | Cada punto admite un conjunto cerrado de estados; la biblioteca, un porcentaje de 0 a 100 | Servicio compartido | [radar.service.ts](../../packages/radar-domain/src/radar.service.ts) |
+| RN-12 | Un estado se publica cuando 3 usuarios distintos lo reportan | Script atómico en Redis | [radar.repository.ts](../../packages/radar-domain/src/radar.repository.ts) |
+| RN-13 | Un usuario cuenta una sola vez por estado dentro de la ventana | Script atómico en Redis | [radar.repository.ts](../../packages/radar-domain/src/radar.repository.ts) |
+| RN-14 | Votos y estados caducan a los 15 minutos | Vigencia de las claves (TTL 900 s) | [radar.repository.ts](../../packages/radar-domain/src/radar.repository.ts) |
+| RN-15 | Sin consenso vigente, el estado es «indefinido» | Repositorio compartido | [radar.repository.ts](../../packages/radar-domain/src/radar.repository.ts) |
 
-Los valores 3 y 900 están escritos en el repositorio. Las mismas cifras existen como constantes (`RADAR_VOTE_THRESHOLD`, `RADAR_TTL_SECONDS`) en [unsch.constants.ts](../../apps/api/src/shared/constants/unsch.constants.ts), pero el radar no las importa.
+Las reglas de Feed (`RN-16` a `RN-19`) se ejecutan desde `@social-unsch/feed-domain`: [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) y [feed.repository.ts](../../packages/feed-domain/src/feed.repository.ts).
 
 El [README](../../README.md) describe la biblioteca como «sótano a tercer piso»; el código nombra los pisos del 1 al 4.
 
@@ -40,10 +40,10 @@ El [README](../../README.md) describe la biblioteca como «sótano a tercer piso
 
 | ID | Regla | Se aplica en | Evidencia |
 |---|---|---|---|
-| RN-16 | Una publicación tiene entre 1 y 2000 caracteres | Servicio | [feed.service.ts](../../apps/api/src/modules/feed/feed.service.ts) |
-| RN-17 | El autor es siempre el usuario del token | Controlador | [feed.controller.ts](../../apps/api/src/modules/feed/feed.controller.ts) |
-| RN-18 | Solo se listan publicaciones visibles | Consulta | [feed.repository.ts](../../apps/api/src/modules/feed/feed.repository.ts) |
-| RN-19 | Una página tiene como máximo 50 publicaciones | Servicio | [feed.service.ts](../../apps/api/src/modules/feed/feed.service.ts) |
+| RN-16 | Una publicación tiene entre 1 y 2000 caracteres | Servicio compartido (`@social-unsch/feed-domain`) | [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) |
+| RN-17 | El autor es siempre el usuario del token | Controlador HTTP compartido | [http.ts](../../packages/feed-domain/src/http.ts) |
+| RN-18 | Solo se listan publicaciones visibles | Consulta compartida | [feed.repository.ts](../../packages/feed-domain/src/feed.repository.ts) |
+| RN-19 | Una página tiene como máximo 50 publicaciones | Servicio compartido | [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) |
 
 ## Matchmaking
 
