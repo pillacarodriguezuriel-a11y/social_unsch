@@ -1,0 +1,110 @@
+{
+  "metadata": {
+    "fechaUtc": "2026-11-30T04:11:51.482Z",
+    "fechaLocal": "2026-11-29T23:11:51-05:00",
+    "entorno": "production",
+    "commitReferenciaMain": "5c32c0f",
+    "metodo": "Sondas HTTP GET de solo lectura (sin credenciales, sin escrituras)",
+    "alcance": "Verifica accesibilidad pública, salud /health/*, publicación de OpenAPI/Swagger, CORS hacia Vercel y ausencia de servicios separados en Render. No equivale a login autenticado ni flujo E2E en navegador."
+  },
+  "checks": [
+    {
+      "check": "web_root",
+      "url": "https://social-unsch-lemon.vercel.app/",
+      "status": 200,
+      "durationMs": 981,
+      "contentType": "text/html; charset=utf-8",
+      "accessControlAllowOrigin": "*"
+    },
+    {
+      "check": "web_login",
+      "url": "https://social-unsch-lemon.vercel.app/login",
+      "status": 200,
+      "durationMs": 571,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "check": "web_register",
+      "url": "https://social-unsch-lemon.vercel.app/register",
+      "status": 200,
+      "durationMs": 394,
+      "contentType": "text/html; charset=utf-8"
+    },
+    {
+      "check": "api_live",
+      "url": "https://social-unsch.onrender.com/health/live",
+      "status": 200,
+      "durationMs": 231,
+      "contentType": "application/json; charset=utf-8",
+      "hasRequestId": true,
+      "body": { "status": "ok" }
+    },
+    {
+      "check": "api_ready",
+      "url": "https://social-unsch.onrender.com/health/ready",
+      "status": 200,
+      "durationMs": 503,
+      "contentType": "application/json; charset=utf-8",
+      "hasRequestId": true,
+      "body": { "status": "ready", "checks": { "database": "up", "radar": "up" } }
+    },
+    {
+      "check": "api_swagger",
+      "url": "https://social-unsch.onrender.com/api/docs/",
+      "status": 200,
+      "durationMs": 158,
+      "contentType": "text/html; charset=utf-8",
+      "hasRequestId": true
+    },
+    {
+      "check": "api_openapi",
+      "url": "https://social-unsch.onrender.com/api/openapi.json",
+      "status": 200,
+      "durationMs": 172,
+      "contentType": "application/json; charset=utf-8",
+      "hasRequestId": true,
+      "openapi": "3.0.3",
+      "paths": 18
+    },
+    {
+      "check": "api_catalogs_cors",
+      "url": "https://social-unsch.onrender.com/api/v1/catalogs",
+      "originSent": "https://social-unsch-lemon.vercel.app",
+      "status": 200,
+      "durationMs": 471,
+      "contentType": "application/json; charset=utf-8",
+      "accessControlAllowOrigin": "https://social-unsch-lemon.vercel.app",
+      "hasRequestId": true
+    },
+    {
+      "check": "api_radar_unauth",
+      "url": "https://social-unsch.onrender.com/api/v1/radar/status",
+      "status": 401,
+      "durationMs": 152,
+      "code": "ERR_AUTH_TOKEN_MISSING",
+      "hasRequestId": true
+    },
+    {
+      "check": "api_feed_unauth",
+      "url": "https://social-unsch.onrender.com/api/v1/feed",
+      "status": 401,
+      "durationMs": 143,
+      "code": "ERR_AUTH_TOKEN_MISSING",
+      "hasRequestId": true
+    },
+    {
+      "check": "radar_svc",
+      "url": "https://social-unsch-radar.onrender.com/health/live",
+      "status": 404,
+      "durationMs": 241,
+      "note": "Servicio independiente no desplegado en producción"
+    },
+    {
+      "check": "feed_svc",
+      "url": "https://social-unsch-feed.onrender.com/health/live",
+      "status": 404,
+      "durationMs": 248,
+      "note": "Servicio independiente no desplegado en producción"
+    }
+  ]
+}

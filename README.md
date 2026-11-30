@@ -34,7 +34,8 @@ Por decisión deliberada ([ADR-012](docs/06-decisiones-arquitectonicas/ADR-012-r
 | Carpooling | Parcial: API transaccional probada (`/api/v1/carpooling*`); pantalla web señalizada como vista previa en `localStorage` |
 | Wiki-banco, moderación, marketplace, empleo, ajustes | Prototipos locales en `localStorage` con avisos explícitos (`PrototypeNotice`) en UI |
 
-- **[Documentación arquitectónica](docs/README.md)**: análisis, arquitectura, C4, despliegue, decisiones, OpenAPI y métricas.
+- **[Entrega Sprint 3 — Integración y Despliegue](docs/sprints/sprint-3/README.md)**: acceso rápido para la docente, URLs públicas verificadas, matriz de evidencias, despliegue gratuito (`0 USD`), flujo funcional y guion de demostración de 5 minutos.
+- **[Documentación arquitectónica](docs/README.md)**: análisis, arquitectura, C4, SDD, despliegue, decisiones, OpenAPI y métricas.
 - **[Especificación OpenAPI y Swagger UI](docs/api/openapi.json)**: especificación exportada en `docs/api/openapi.json`; con la API en ejecución (`npm run dev`), abrir Swagger UI en `http://localhost:3000/api/docs` y obtener el JSON en bruto desde `http://localhost:3000/api/openapi.json` (regenerar/validar con `npm run openapi:export` y `npm run openapi:validate`).
 - [Inventario de implementación](docs/07-evaluacion-y-evolucion/01-inventario-de-implementacion.md) y [pendientes](docs/07-evaluacion-y-evolucion/08-pendientes.md).
 - Decisiones arquitectónicas: [ADR-008 (Radar)](docs/06-decisiones-arquitectonicas/ADR-008-extraccion-radar-servicio-independiente.md), [ADR-010 (Feed)](docs/06-decisiones-arquitectonicas/ADR-010-extraccion-feed-servicio-independiente.md), [ADR-011](docs/06-decisiones-arquitectonicas/ADR-011-cierre-de-la-migracion-y-alcance-final.md) y [ADR-012 (Cierre gratuito)](docs/06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md).
