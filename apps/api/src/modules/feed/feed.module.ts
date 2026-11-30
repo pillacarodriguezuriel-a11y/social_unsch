@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import { Pool } from 'pg';
-import { requireAuth } from '../../middlewares/auth.middleware';
+import { requireAuth, requireTermsAccepted } from '../../middlewares/auth.middleware';
 import { FeedHttpHandlers, FeedService } from '@social-unsch/feed-domain';
 import { FeedRepository } from './feed.repository';
 import { FeedController } from './feed.controller';
@@ -22,7 +22,7 @@ export function createFeedRouter(deps: FeedModuleDeps): Router {
   const feedController = new FeedController(handlers);
 
   const router = Router();
-  router.get('/', requireAuth, feedController.getFeed);
-  router.post('/', requireAuth, feedController.createPost);
+  router.get('/', requireAuth, requireTermsAccepted, feedController.getFeed);
+  router.post('/', requireAuth, requireTermsAccepted, feedController.createPost);
   return router;
 }

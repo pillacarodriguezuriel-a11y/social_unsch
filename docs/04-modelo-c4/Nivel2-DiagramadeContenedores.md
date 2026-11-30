@@ -33,20 +33,20 @@ flowchart TB
 
 | Contenedor | Tecnología | Responsabilidad | Estado |
 |---|---|---|---|
-| Aplicación web (`apps/web`) | Next.js 14, React 18, Tailwind 4, Axios | Interfaz de usuario. Once pantallas estáticas; la lógica se ejecuta en el navegador. Guarda sesión y datos simulados en `localStorage` | IMPLEMENTADO; seis pantallas simuladas |
-| API (`apps/api`) | Express 4, TypeScript, Zod, `pg`, `ioredis`, `jsonwebtoken`, `bcrypt` | Autenticación, reglas de negocio y acceso a datos. 16 rutas de negocio en 7 módulos y 2 rutas de salud. No guarda estado en memoria | IMPLEMENTADO |
-| Herramientas de migración | TypeScript con `ts-node` | Evolución del esquema, sincronización de catálogos y datos de demostración. No se despliegan | IMPLEMENTADO |
-| PostgreSQL | 15 en `docker-compose.yml`; versión de producción sin confirmar | Usuarios, catálogos, publicaciones, matchmaking y carpooling, además de tablas aún sin uso | IMPLEMENTADO |
-| Redis | 7 en `docker-compose.yml`; versión de producción sin confirmar | Votos y estados del radar con vigencia de 15 minutos | IMPLEMENTADO |
+| Aplicación web (`apps/web`) | Next.js 14, React 18, Tailwind 4, Axios | Interfaz de usuario. Once pantallas estáticas; la lógica se ejecuta en el navegador. Módulos simulados muestran avisos explícitos de alcance local (`localStorage`) | IMPLEMENTADO; seis pantallas prototipo señalizadas |
+| API (`apps/api`) | Express 4, TypeScript, Zod, `pg`, `ioredis`, `jsonwebtoken`, `bcrypt`, `swagger-ui-express` | Autenticación, reglas de negocio, OpenAPI (`/api/openapi.json`, `/api/docs`), limitación de tasa en memoria y acceso a datos. 16 rutas de negocio en 7 módulos, 2 de salud y documentación | IMPLEMENTADO (Opción A en producción: Radar y Feed locales) |
+| Herramientas de migración | TypeScript con `ts-node` | Evolución del esquema, sincronización de catálogos, datos demo y respaldo manual (`scripts/backup-postgres.js`). No se despliegan | IMPLEMENTADO |
+| PostgreSQL | 15/16 en pruebas locales; Supabase Free Nano en producción | Usuarios, catálogos, publicaciones, matchmaking y carpooling, además de tablas aún sin uso | IMPLEMENTADO |
+| Redis | 7 en pruebas locales; Upstash Free en producción | Votos y estados del radar con vigencia de 15 minutos | IMPLEMENTADO |
 
-`packages/contracts` y `packages/feed-domain` son bibliotecas que se compilan junto a las aplicaciones; no son contenedores. `apps/radar` y `apps/feed` **sí** serían contenedores, pero no están desplegados: aparecen en el [diagrama de transición](05-contenedores-de-transicion.md).
+`packages/contracts`, `packages/radar-domain` y `packages/feed-domain` son bibliotecas internas que se compilan junto a las aplicaciones; no son contenedores. `apps/radar` y `apps/feed` **sí** serían contenedores desplegables por separado, pero permanecen sin desplegar en producción por [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md): aparecen en el [diagrama de transición](05-contenedores-de-transicion.md).
 
 ## Relaciones
 
 | De | A | Protocolo | Detalle |
 |---|---|---|---|
 | Aplicación web | API | HTTPS, JSON | La URL base se fija al compilar con `NEXT_PUBLIC_API_URL`; el token viaja en `Authorization` |
-| API | PostgreSQL | Protocolo de PostgreSQL | Un pool de hasta 20 conexiones compartido por todos los módulos |
+| API | PostgreSQL | Protocolo de PostgreSQL | Un pool configurable (`DB_POOL_MAX=15` por defecto para margen en Supabase Free Nano) compartido por todos los módulos |
 | API | Redis | Protocolo de Redis | Un cliente creado en `composition.ts`; solo lo usa el módulo de radar |
 | Herramientas de migración | PostgreSQL | Protocolo de PostgreSQL | Necesitan una conexión que mantenga la sesión, por el bloqueo consultivo |
 

@@ -22,6 +22,7 @@ import {
 import { Button } from '../../../components/ui/Button';
 import { Input } from '../../../components/ui/Input';
 import { Alert } from '../../../components/ui/Alert';
+import { PrototypeNotice } from '../../../components/ui/PrototypeNotice';
 import { resolveSchoolSelection } from '../../lib/catalogs';
 import { useCatalogs } from '../../lib/useCatalogs';
 
@@ -161,6 +162,10 @@ export default function SettingsPage() {
 
   return (
     <div className="flex flex-col gap-6 select-none max-w-4xl mx-auto">
+      <PrototypeNotice
+        badge="Preferencias locales"
+        message="La edición de perfil, privacidad y notificaciones se guarda localmente en localStorage (sin endpoint remoto de actualización en este release)."
+      />
 
       {/* Cabecera */}
       <div className="flex flex-col gap-2">

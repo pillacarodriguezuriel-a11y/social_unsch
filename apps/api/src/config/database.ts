@@ -8,16 +8,19 @@ if (!connectionString) {
   console.warn('Advertencia: La variable de entorno DATABASE_URL no está definida. Las consultas fallarán si no se establece conexión.');
 }
 
-// Configuración del Pool de conexiones para PostgreSQL
+// Presupuesto de conexiones conservador para plan gratuito PostgreSQL (Supabase Nano: 60 directas)
+const rawPoolMax = Number(process.env.DB_POOL_MAX);
+const maxConnections =
+  Number.isInteger(rawPoolMax) && rawPoolMax >= 1 && rawPoolMax <= 50 ? rawPoolMax : 15;
+
 export const pool = new Pool({
   connectionString,
-  // Opciones recomendadas para producción
-  max: 20, // Máximo número de clientes concurrentes
-  idleTimeoutMillis: 30000, // Tiempo de inactividad antes de cerrar la conexión
-  connectionTimeoutMillis: 2000, // Tiempo límite para establecer conexión
+  max: maxConnections,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 2000,
 });
 
-// Comprobar conexión inicial
+// Evitar registrar objetos de error completos que pudieran exponer metadatos de conexión
 pool.on('error', (err) => {
-  console.error('Error inesperado en el pool de conexiones de base de datos:', err);
+  console.error('Error inesperado en el pool de conexiones de base de datos:', err.message);
 });

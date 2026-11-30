@@ -24,13 +24,14 @@ jest.mock('../../src/config/jwt', () => ({
 
 import request from 'supertest';
 import { pool } from '../../src/config/database';
-import { verifyAccessToken } from '../../src/config/jwt';
+import { signAccessToken, verifyAccessToken } from '../../src/config/jwt';
 import { createTestApp } from '../helpers/test-app';
 
 const app = createTestApp();
 import { TokenPayload } from '../../src/config/jwt';
 
 const mockQuery = pool.query as jest.Mock;
+const mockSign = signAccessToken as jest.Mock;
 const mockVerify = verifyAccessToken as jest.Mock;
 
 // ─── Fixtures ─────────────────────────────────────────────────────────────────
@@ -54,9 +55,10 @@ describe('Users HTTP Routes — Integration', () => {
 
   describe('PATCH /api/v1/users/accept-terms', () => {
 
-    it('should return 200 when user exists and terms are accepted successfully', async () => {
+    it('should return 200 and refreshed access_token when user exists and terms are accepted', async () => {
       mockVerify.mockReturnValueOnce(validPayload);
       mockQuery.mockResolvedValueOnce({ rows: [{ id: userId }], rowCount: 1 });
+      mockSign.mockReturnValueOnce('refreshed.terms.jwt');
 
       const response = await request(app)
         .patch('/api/v1/users/accept-terms')
@@ -64,6 +66,11 @@ describe('Users HTTP Routes — Integration', () => {
 
       expect(response.status).toBe(200);
       expect(response.body.success).toBe(true);
+      expect(response.body.access_token).toBe('refreshed.terms.jwt');
+      expect(mockSign).toHaveBeenCalledWith(
+        expect.objectContaining({ user_id: userId, has_accepted_terms: true }),
+        { expiresIn: '24h' }
+      );
     });
 
     it('should return 404 with ERR_USER_NOT_FOUND when user does not exist', async () => {
@@ -131,6 +138,34 @@ describe('Users HTTP Routes — Integration', () => {
 
       expect(response.status).toBe(500);
       expect(response.body.code).toBe('ERR_SERVER_INTERNAL_ERROR');
+    });
+
+    it('should handle missing optional academic claims and empty signAccessToken result', async () => {
+      mockVerify.mockReturnValueOnce({
+        jti: 'jti-min',
+        user_id: userId,
+        role: 'alumnus',
+        has_accepted_terms: false,
+      });
+      mockQuery.mockResolvedValueOnce({ rows: [{ id: userId }], rowCount: 1 });
+      mockSign.mockReturnValueOnce(undefined);
+
+      const response = await request(app)
+        .patch('/api/v1/users/accept-terms')
+        .set('Authorization', 'Bearer valid.token');
+
+      expect(response.status).toBe(200);
+      expect(response.body.success).toBe(true);
+      expect(response.body.access_token).toBeUndefined();
+      expect(mockSign).toHaveBeenCalledWith(
+        expect.objectContaining({
+          school_id: null,
+          facultad_id: null,
+          escuela_id: null,
+          ciclo: null,
+        }),
+        { expiresIn: '24h' }
+      );
     });
   });
 });

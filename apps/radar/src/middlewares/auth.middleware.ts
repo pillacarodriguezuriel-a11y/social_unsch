@@ -59,6 +59,7 @@ export function createRadarAuthGuard({ jwtPublicKey }: RadarAuthOptions) {
         const decoded = jwt.verify(token, jwtPublicKey, { algorithms: ['RS256'] }) as JwtPayload & {
           user_id?: string;
           role?: string;
+          has_accepted_terms?: boolean;
         };
 
         if (!decoded || typeof decoded.user_id !== 'string') {
@@ -67,6 +68,16 @@ export function createRadarAuthGuard({ jwtPublicKey }: RadarAuthOptions) {
             error: true,
             message: 'El token de acceso no contiene una identidad de usuario válida.',
             code: 'ERR_AUTH_INVALID_TOKEN',
+          });
+          return;
+        }
+
+        if (decoded.has_accepted_terms !== true) {
+          res.locals.errorCode = 'ERR_TERMS_NOT_ACCEPTED';
+          res.status(403).json({
+            error: true,
+            message: 'Debe aceptar los términos y condiciones de la comunidad antes de acceder a este servicio.',
+            code: 'ERR_TERMS_NOT_ACCEPTED',
           });
           return;
         }

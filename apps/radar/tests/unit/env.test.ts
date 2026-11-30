@@ -67,7 +67,7 @@ describe('apps/radar - loadRadarConfig', () => {
     ).toThrow(/esquema redis:\/\/ o rediss:\/\//);
   });
 
-  it('emite advertencias en producción si falta REDIS_URL o ALLOWED_ORIGINS', () => {
+  it('emite advertencias en producción si falta REDIS_URL o ALLOWED_ORIGINS y excluye localhost por defecto', () => {
     const config = loadRadarConfig({
       NODE_ENV: 'production',
       JWT_PUBLIC_KEY: publicKey,
@@ -75,6 +75,7 @@ describe('apps/radar - loadRadarConfig', () => {
     expect(config.isProduction).toBe(true);
     expect(config.warnings.some((w) => w.includes('REDIS_URL'))).toBe(true);
     expect(config.warnings.some((w) => w.includes('ALLOWED_ORIGINS'))).toBe(true);
+    expect(config.allowedOrigins).toEqual(['https://social.unsch.edu.pe']);
   });
 
   it('no expone valores de secretos en el mensaje de error', () => {

@@ -7,6 +7,7 @@ const config: Config = {
   moduleNameMapper: {
     '^@social-unsch/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
     '^@social-unsch/feed-domain$': '<rootDir>/../../packages/feed-domain/src/index.ts',
+    '^@social-unsch/radar-domain$': '<rootDir>/../../packages/radar-domain/src/index.ts',
   },
 
 
@@ -24,9 +25,9 @@ const config: Config = {
 
   // Pruebas unitarias, de rutas con dobles y de contrato (las reales usan jest.real.config.ts)
   testMatch: [
-    '<rootDir>/tests/unit/**/*.test.ts',
-    '<rootDir>/tests/integration/**/*.test.ts',
-    '<rootDir>/tests/contract/**/*.test.ts',
+    '**/tests/unit/**/*.test.ts',
+    '**/tests/integration/**/*.test.ts',
+    '**/tests/contract/**/*.test.ts',
   ],
 
   // Collect coverage from all application source modules.
@@ -46,11 +47,11 @@ const config: Config = {
     'src/modules/matchmaking/matchmaking.service.ts',
     'src/modules/matchmaking/matchmaking.repository.ts',
     'src/modules/matchmaking/matchmaking.controller.ts',
+    'src/modules/matchmaking/matchmaking.validators.ts',
     'src/modules/carpooling/carpooling.service.ts',
     'src/modules/carpooling/carpooling.repository.ts',
     'src/modules/carpooling/carpooling.controller.ts',
-    'src/modules/radar/radar.service.ts',
-    'src/modules/radar/radar.repository.ts',
+    'src/modules/carpooling/carpooling.validators.ts',
     'src/modules/radar/radar.controller.ts',
     'src/modules/catalogs/catalogs.controller.ts',
     // Etapa 3: composición, arranque, configuración, salud y montaje de Radar
@@ -64,6 +65,8 @@ const config: Config = {
     'src/modules/radar/radar.routes.ts',
     'src/middlewares/auth.middleware.ts',
     'src/middlewares/error.middleware.ts',
+    'src/middlewares/rate-limit.middleware.ts',
+    'src/docs/openapi.ts',
     'src/shared/errors/AppError.ts',
   ],
 

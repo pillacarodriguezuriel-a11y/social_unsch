@@ -151,4 +151,83 @@ describe('Real Authentication & Role Authorization (PostgreSQL Real)', () => {
     expect(resTampered.status).toBe(401);
     expect(resTampered.body.code).toBe('ERR_AUTH_INVALID_TOKEN');
   });
+
+  it('Scenario 6: Normaliza mayúsculas/espacios en email real y previene duplicados case-insensitive', async () => {
+    const resReg = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        full_name: 'Ana Normalizada',
+        email: '  Ana.Norm@UNSCH.EDU.PE ',
+        password: 'Password123#',
+        role: 'student',
+        professional_school_id: 20,
+      });
+    expect(resReg.status).toBe(201);
+
+    const dbRow = await pool.query('SELECT email FROM users WHERE id = $1', [resReg.body.user_id]);
+    expect(dbRow.rows[0].email).toBe('ana.norm@unsch.edu.pe');
+
+    const dupRes = await request(app)
+      .post('/api/v1/auth/register')
+      .send({
+        full_name: 'Ana Duplicada',
+        email: 'ANA.NORM@unsch.edu.pe',
+        password: 'Password123#',
+        role: 'student',
+        professional_school_id: 20,
+      });
+    expect(dupRes.status).toBe(400);
+    expect(dupRes.body.code).toBe('ERR_AUTH_EMAIL_EXISTS');
+
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'ANA.norm@UNSCH.EDU.PE', password: 'Password123#' });
+    expect(loginRes.status).toBe(200);
+    expect(loginRes.body.user.email).toBe('ana.norm@unsch.edu.pe');
+  });
+
+  it('Scenario 7: Bloquea feed hasta aceptar términos, renueva token al aceptar y aplica rate-limit 429 en login', async () => {
+    const loginRes = await request(app)
+      .post('/api/v1/auth/login')
+      .send({ email: 'ana.norm@unsch.edu.pe', password: 'Password123#' });
+    expect(loginRes.status).toBe(200);
+    const preTermsToken = loginRes.body.access_token;
+
+    const blockedFeed = await request(app)
+      .get('/api/v1/feed')
+      .set('Authorization', `Bearer ${preTermsToken}`);
+    expect(blockedFeed.status).toBe(403);
+    expect(blockedFeed.body.code).toBe('ERR_TERMS_NOT_ACCEPTED');
+
+    const acceptRes = await request(app)
+      .patch('/api/v1/users/accept-terms')
+      .set('Authorization', `Bearer ${preTermsToken}`);
+    expect(acceptRes.status).toBe(200);
+    expect(acceptRes.body.access_token).toBeDefined();
+
+    const dbTerms = await pool.query('SELECT has_accepted_terms FROM users WHERE email = $1', ['ana.norm@unsch.edu.pe']);
+    expect(dbTerms.rows[0].has_accepted_terms).toBe(true);
+
+    const allowedFeed = await request(app)
+      .get('/api/v1/feed')
+      .set('Authorization', `Bearer ${acceptRes.body.access_token}`);
+    expect(allowedFeed.status).toBe(200);
+
+    const prevLoginMax = process.env.RATE_LIMIT_LOGIN_MAX;
+    process.env.RATE_LIMIT_LOGIN_MAX = '2';
+    try {
+      const limitedApp = createTestApp({ rateLimitEnabled: true });
+      await request(limitedApp).post('/api/v1/auth/login').send({ email: 'ana.norm@unsch.edu.pe', password: 'Wrong1!' });
+      await request(limitedApp).post('/api/v1/auth/login').send({ email: 'ana.norm@unsch.edu.pe', password: 'Wrong1!' });
+      const thirdAttempt = await request(limitedApp)
+        .post('/api/v1/auth/login')
+        .set('X-Forwarded-For', '203.0.113.99')
+        .send({ email: 'ana.norm@unsch.edu.pe', password: 'Wrong1!' });
+      expect(thirdAttempt.status).toBe(429);
+      expect(thirdAttempt.body.code).toBe('ERR_RATE_LIMIT_EXCEEDED');
+    } finally {
+      if (prevLoginMax === undefined) delete process.env.RATE_LIMIT_LOGIN_MAX;
+      else process.env.RATE_LIMIT_LOGIN_MAX = prevLoginMax;
+    }
+  });
 });

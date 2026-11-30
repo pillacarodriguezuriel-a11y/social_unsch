@@ -27,7 +27,8 @@ Ningún registro tiene aprobación documentada. La fecha indicada es la de redac
 | [ADR-008](ADR-008-extraccion-radar-servicio-independiente.md) | Extracción de Radar como servicio independiente y enrutamiento reversible | Decisión de la etapa 4 | Implementada parcialmente: en `main`, servicio sin desplegar. Tiene [nota de corrección](ADR-008-extraccion-radar-servicio-independiente.md) |
 | [ADR-009](ADR-009-desacoplamiento-dominio-feed.md) | Preparación del dominio Feed para extracción futura | Decisión de la etapa 6 | Implementado en `main` (PR n.º 10) |
 | [ADR-010](ADR-010-extraccion-feed-servicio-independiente.md) | Extracción de Feed como servicio independiente con modo proxy reversible | Decisión de la etapa 7 | Implementado en `main` (PR n.º 11); servicio sin desplegar |
-| [ADR-011](ADR-011-cierre-de-la-migracion-y-alcance-final.md) | Alcance final, orden de activación y detención de nuevas extracciones | Decisión de la etapa 8 | Propuesto — implementado en rama `codex/etapa-8-cierre-migracion` |
+| [ADR-011](ADR-011-cierre-de-la-migracion-y-alcance-final.md) | Alcance final, orden de activación y detención de nuevas extracciones | Decisión de la etapa 8 | Integrado en `main` (PR n.º 12) |
+| [ADR-012](ADR-012-release-academico-capa-gratuita.md) | Topología de cierre académico sin presupuesto (Opción A en producción) | Decisión de release académico | Implementada y verificada en `free_tier_academic_release` |
 
 ## Síntesis por decisión
 

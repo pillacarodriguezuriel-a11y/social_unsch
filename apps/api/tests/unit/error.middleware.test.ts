@@ -13,6 +13,8 @@ jest.mock('../../src/config/database', () => ({ pool: { query: jest.fn() } }));
 
 import { Request, Response, NextFunction } from 'express';
 import { ZodError, z } from 'zod';
+import { FeedError } from '@social-unsch/feed-domain';
+import { RadarError } from '@social-unsch/radar-domain';
 import { errorMiddleware } from '../../src/middlewares/error.middleware';
 import { AppError } from '../../src/shared/errors/AppError';
 
@@ -104,6 +106,45 @@ describe('errorMiddleware', () => {
       const callArg = (res.json as jest.Mock).mock.calls[0][0];
       expect(callArg.code).toBe('ERR_USER_NOT_FOUND');
     });
+
+    it('should map FeedError and RadarError domain errors directly', () => {
+      const feedRes = makeMockRes();
+      errorMiddleware(new FeedError('Feed inválido', 400, 'ERR_FEED_INVALID'), mockReq, feedRes, mockNext);
+      expect(feedRes.status).toHaveBeenCalledWith(400);
+      expect(feedRes.json).toHaveBeenCalledWith({
+        error: true,
+        message: 'Feed inválido',
+        code: 'ERR_FEED_INVALID',
+      });
+
+      const radarRes = makeMockRes();
+      errorMiddleware(new RadarError('Radar inválido', 400, 'ERR_RADAR_INVALID_NODE'), mockReq, radarRes, mockNext);
+      expect(radarRes.status).toHaveBeenCalledWith(400);
+      expect(radarRes.json).toHaveBeenCalledWith({
+        error: true,
+        message: 'Radar inválido',
+        code: 'ERR_RADAR_INVALID_NODE',
+      });
+    });
+
+    it('should map malformed JSON SyntaxError from express.json() to 400', () => {
+      const res = makeMockRes();
+      const syntaxErr = Object.assign(new SyntaxError('Unexpected token'), { status: 400, body: '{bad' });
+      errorMiddleware(syntaxErr, mockReq, res, mockNext);
+      expect(res.status).toHaveBeenCalledWith(400);
+      expect(res.json).toHaveBeenCalledWith({
+        error: true,
+        message: 'El cuerpo JSON de la solicitud está malformado.',
+        code: 'ERR_VALIDATION_INVALID_FIELDS',
+      });
+    });
+
+    it('should treat plain SyntaxError without body/status 400 as 500 internal error', () => {
+      const res = makeMockRes();
+      const syntaxErr = new SyntaxError('Internal syntax error');
+      errorMiddleware(syntaxErr, mockReq, res, mockNext);
+      expect(res.status).toHaveBeenCalledWith(500);
+    });
   });
 
   // ════════════════════════════════════════════════════════════════════
@@ -186,6 +227,17 @@ describe('errorMiddleware', () => {
       errorMiddleware(err, mockReq, res, mockNext);
       const callArg = (res.json as jest.Mock).mock.calls[0][0];
       expect(callArg.error).toBe(true);
+    });
+
+    it('should safely handle empty error-like object without name or message', () => {
+      const res = makeMockRes();
+      errorMiddleware({} as Error, mockReq, res, mockNext);
+      expect(res.status).toHaveBeenCalledWith(500);
+      expect(res.json).toHaveBeenCalledWith({
+        error: true,
+        message: 'Ha ocurrido un error interno en el servidor. Inténtelo más tarde.',
+        code: 'ERR_SERVER_INTERNAL_ERROR',
+      });
     });
   });
 });

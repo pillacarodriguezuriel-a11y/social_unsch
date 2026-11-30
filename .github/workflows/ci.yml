@@ -6,127 +6,111 @@ on:
       - main
       - 'feat/**'
       - 'codex/**'
+      - free_tier_academic_release
   pull_request:
     branches:
       - main
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   verify:
-    name: Verificación Estática, Tipos, Cobertura y Compilación
+    name: Verificación Estática, OpenAPI, Cobertura y Compilación
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.14.0', '24.11.1']
     steps:
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js ${{ matrix.node }}
+      - name: Configurar Node.js 20.14.0
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '20.14.0'
           cache: 'npm'
 
       - name: Instalación limpia de dependencias
         run: npm ci
 
-      - name: Ejecutar verificación integral (Límites, Tipos, Cobertura >= 90%, Tests y Builds)
+      - name: Ejecutar verificación integral (Operaciones, Límites, Tipos, Cobertura >= 90%, Web, Builds)
         run: npm run verify
 
+      - name: Validar especificación OpenAPI sincronizada
+        run: npm run openapi:validate
+
+      - name: Subir reportes de cobertura (retención corta de 7 días)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            apps/api/coverage/coverage-summary.json
+            apps/api/coverage/lcov.info
+            apps/radar/coverage/lcov.info
+            apps/feed/coverage/lcov.info
+            packages/radar-domain/coverage/lcov.info
+            packages/feed-domain/coverage/lcov.info
+
   test-real:
-    name: Pruebas Reales con Servicios Desechables (PostgreSQL y Redis)
+    name: Pruebas Reales PostgreSQL y Redis (API + Feed Pool)
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.14.0', '24.11.1']
     needs: verify
-    # Sin `services`: el arnés (apps/api/tests/real/helpers/test-environment.ts) crea sus propios
-    # contenedores en 127.0.0.1:55432 y 56379. Declarar servicios en esos puertos provocaba el
-    # conflicto que hacía fallar este job desde la etapa 4.
     steps:
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js ${{ matrix.node }}
+      - name: Configurar Node.js 20.14.0
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '20.14.0'
           cache: 'npm'
 
       - name: Instalación limpia de dependencias
         run: npm ci
 
       - name: Compilar paquetes compartidos
-        run: npm run build:contracts && npm run build:feed-domain
+        run: npm run build:contracts && npm run build:radar-domain && npm run build:feed-domain
 
-      - name: Ejecutar pruebas reales contra contenedores desechables
+      - name: Ejecutar pruebas reales de la API contra contenedores desechables
         run: npm run test:real
+
+      - name: Ejecutar pruebas reales del pool PostgreSQL de Feed
+        run: npm run test:real:feed
 
       - name: Eliminar contenedores de prueba
         if: always()
-        run: docker rm -f social_unsch_test_pg_etapa2 social_unsch_test_redis_etapa2 || true
+        run: docker rm -f social_unsch_test_pg_etapa2 social_unsch_test_redis_etapa2 social_unsch_feed_real_pg || true
 
-  e2e-radar:
-    name: E2E de Radar (API y Radar compilados, PostgreSQL y Redis reales)
+  e2e-http:
+    name: E2E HTTP de Radar y Feed con Infraestructura Real
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.14.0', '24.11.1']
     needs: verify
     steps:
       - name: Clonar repositorio
         uses: actions/checkout@v4
 
-      - name: Configurar Node.js ${{ matrix.node }}
+      - name: Configurar Node.js 20.14.0
         uses: actions/setup-node@v4
         with:
-          node-version: ${{ matrix.node }}
+          node-version: '20.14.0'
           cache: 'npm'
 
       - name: Instalación limpia de dependencias
         run: npm ci
 
-      - name: Ejecutar pruebas de extremo a extremo y aislamiento de fallos
+      - name: Ejecutar E2E HTTP de Radar (proxy y local)
         shell: bash
         run: |
           set -o pipefail
-          # Las pruebas fallidas se publican como anotaciones para poder leerlas sin descargar el log.
           npm run test:e2e 2>&1 | tee e2e.log || {
-            # GitHub admite 10 anotaciones de error por paso: primero los mensajes de error, después las pruebas fallidas.
             { grep -aE "Tiempo agotado|falló|SEGURIDAD|Error|expected|actual" e2e.log | grep -av "✖" | head -7
               grep -a "^✖" e2e.log | head -3; } | sed 's/^/::error title=E2E Radar::/'
             exit 1
           }
 
-      - name: Eliminar contenedores de prueba
-        if: always()
-        run: docker rm -f social_unsch_e2e_pg social_unsch_e2e_redis || true
-
-  e2e-feed:
-    name: E2E de Feed (API y Feed compilados, PostgreSQL real)
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node: ['20.14.0', '24.11.1']
-    needs: verify
-    steps:
-      - name: Clonar repositorio
-        uses: actions/checkout@v4
-
-      - name: Configurar Node.js ${{ matrix.node }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: ${{ matrix.node }}
-          cache: 'npm'
-
-      - name: Instalación limpia de dependencias
-        run: npm ci
-
-      - name: Ejecutar pruebas E2E de Feed (proxy y local) contra PostgreSQL desechable
+      - name: Ejecutar E2E HTTP de Feed (proxy, local y matriz de modos)
         shell: bash
         run: |
           set -o pipefail
@@ -138,4 +122,28 @@ jobs:
 
       - name: Eliminar contenedores de prueba
         if: always()
-        run: docker rm -f social_unsch_e2e_feed_pg social_unsch_e2e_feed_redis || true
+        run: docker rm -f social_unsch_e2e_pg social_unsch_e2e_redis social_unsch_e2e_feed_pg social_unsch_e2e_feed_redis || true
+
+  browser-e2e:
+    name: Trayectos Críticos en Navegador Real (Chromium)
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20.14.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.14.0'
+          cache: 'npm'
+
+      - name: Instalación limpia de dependencias
+        run: npm ci
+
+      - name: Ejecutar trayectos críticos en Chrome del runner
+        run: npm run test:browser
+
+      - name: Eliminar contenedores de prueba
+        if: always()
+        run: docker rm -f social_unsch_browser_pg social_unsch_browser_redis || true

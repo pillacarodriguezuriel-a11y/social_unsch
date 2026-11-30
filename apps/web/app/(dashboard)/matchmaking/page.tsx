@@ -7,6 +7,7 @@ import { MatchCelebrationModal } from '../../../components/ui/MatchCelebrationMo
 import { ProfileCardData } from '../../../components/ui/ProfileSplitCard';
 import { api } from '../../lib/api';
 import { Alert } from '../../../components/ui/Alert';
+import { PrototypeNotice } from '../../../components/ui/PrototypeNotice';
 import { Users, Info } from 'lucide-react';
 import { PROFESSIONAL_SCHOOLS } from '../../lib/unsch.constants';
 
@@ -155,6 +156,11 @@ export default function MatchmakingPage() {
           Encuentra compañeros ideales para tus tesis o proyectos académicos aplicando filtros curriculares de afinidad.
         </p>
       </div>
+
+      <PrototypeNotice
+        badge="Habilidades demostrativas"
+        message="Los perfiles e interacciones usan PostgreSQL (/api/v1/matchmaking), pero las etiquetas de habilidades y el porcentaje visual mostrado en tarjeta son ilustrativos."
+      />
 
       {/* Alerta de Error General */}
       {errorAlert && (

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { RouteBooking, CarpoolingRouteData } from './RouteBooking';
 import { Button } from './Button';
+import { PrototypeNotice } from './PrototypeNotice';
 
 const INITIAL_ROUTES: CarpoolingRouteData[] = [
   {
@@ -103,6 +104,10 @@ export function CarpoolingDashboard() {
 
   return (
     <div className="flex flex-col gap-6 text-left max-w-5xl mx-auto select-none">
+      <PrototypeNotice
+        badge="Vista previa local"
+        message="Aunque la API expone /api/v1/carpooling, esta interfaz utiliza rutas de muestra y reservas en localStorage en este release académico."
+      />
       
       {/* Header */}
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 border-b border-secondary/15 pb-4">

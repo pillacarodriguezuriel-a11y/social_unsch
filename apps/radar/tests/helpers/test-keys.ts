@@ -23,6 +23,7 @@ export function generateTestToken(
   const defaultPayload = {
     user_id: '550e8400-e29b-41d4-a716-446655440000',
     role: 'student',
+    has_accepted_terms: true,
     ...payload,
   };
   return jwt.sign(defaultPayload, privateKey, {

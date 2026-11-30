@@ -78,7 +78,7 @@ let benchUsers = [];
 let readTokens = [];
 let writeTokens = [];
 
-const token = (id) => jwt.sign({ user_id: id, userId: id, role: 'student' }, keys.privateKey, { algorithm: 'RS256', expiresIn: '2h' });
+const token = (id) => jwt.sign({ user_id: id, userId: id, role: 'student', has_accepted_terms: true }, keys.privateKey, { algorithm: 'RS256', expiresIn: '2h' });
 
 function summarize(samples, durationS) {
   const ok = samples.filter((s) => s.ok).map((s) => s.ms).sort((a, b) => a - b);

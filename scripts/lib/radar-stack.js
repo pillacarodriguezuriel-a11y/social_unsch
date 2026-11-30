@@ -240,7 +240,7 @@ class AppProcess {
   }
 }
 
-function apiProcess({ port, databaseUrl, redisUrl, keys, radarMode = 'local', radarTarget, radarTimeoutMs }) {
+function apiProcess({ port, databaseUrl, redisUrl, keys, radarMode = 'local', radarTarget, radarTimeoutMs, rateLimitEnabled }) {
   assertLocalUrl(databaseUrl);
   if (redisUrl) assertLocalUrl(redisUrl);
   const env = baseEnv({
@@ -253,6 +253,7 @@ function apiProcess({ port, databaseUrl, redisUrl, keys, radarMode = 'local', ra
     RADAR_MODE: radarMode,
     RADAR_PROXY_TARGET: radarTarget,
     RADAR_PROXY_TIMEOUT_MS: radarTimeoutMs ? String(radarTimeoutMs) : undefined,
+    RATE_LIMIT_ENABLED: rateLimitEnabled === false ? 'false' : undefined,
   });
   return new AppProcess(`api-${radarMode}`, API_DIR, path.join(API_DIR, 'dist', 'server.js'), env, port);
 }

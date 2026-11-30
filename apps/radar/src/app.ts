@@ -59,9 +59,8 @@ export function createRadarApp({
   const controller = new RadarController(service);
   const radarRouter = createRadarRouter(controller, authGuard);
 
-  // Montaje en la ruta canónica (/api/v1/radar) y en la raíz para máxima flexibilidad
+  // Montaje exclusivo en la ruta canónica del contrato (/api/v1/radar)
   app.use('/api/v1/radar', radarRouter);
-  app.use('/', radarRouter);
 
   // Manejador 404 para rutas inexistentes
   app.use((_req, res) => {

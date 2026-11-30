@@ -32,7 +32,7 @@ export class FeedService {
     facultyId?: number | null;
     schoolId?: number | null;
   }): Promise<IFeedPost> {
-    if (!input.content || input.content.trim().length === 0) {
+    if (typeof input.content !== 'string' || input.content.trim().length === 0) {
       throw new FeedError(
         'El contenido de la publicación no puede estar vacío.',
         400,

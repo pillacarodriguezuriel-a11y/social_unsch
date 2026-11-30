@@ -20,7 +20,16 @@ Desde la etapa 3 hay dos plantillas: [apps/api/.env.example](../../apps/api/.env
 | `ALLOW_DEMO_SEED` | Confirmación explícita para cargar datos de demostración | Seed ([load_demo_seed.ts](../../apps/api/src/database/migrations/load_demo_seed.ts)) | No | Pública; no debe definirse en producción |
 | `RADAR_MODE` | `local` (por defecto) o `proxy` | API ([env.ts](../../apps/api/src/config/env.ts)) | No | Pública |
 | `RADAR_PROXY_TARGET` | Origen del servicio de radar en modo proxy | API | Solo si `RADAR_MODE=proxy` | Interna; sin credenciales |
-| `RADAR_PROXY_TIMEOUT_MS` | Límite de tiempo del proxy (100 a 30000; 5000 por defecto) | API | No | Pública |
+| `RADAR_PROXY_TIMEOUT_MS` | Límite de tiempo del proxy Radar (100 a 30000; 5000 por defecto) | API | No | Pública |
+| `FEED_MODE` | `local` (por defecto) o `proxy` | API ([env.ts](../../apps/api/src/config/env.ts)) | No | Pública |
+| `FEED_PROXY_TARGET` | Origen del servicio Feed en modo proxy | API | Solo si `FEED_MODE=proxy` | Interna; sin credenciales |
+| `FEED_PROXY_TIMEOUT_MS` | Límite de tiempo del proxy Feed (100 a 30000; 5000 por defecto) | API | No | Pública |
+| `TRUST_PROXY` | Saltos de proxy confiables (`false`/`0` en local, `1` en Render Free; prohíbe `true`) | API ([env.ts](../../apps/api/src/config/env.ts), [app.ts](../../apps/api/src/app.ts)) | No | Pública |
+| `DB_POOL_MAX` | Máximo de clientes en el pool `pg` (1 a 50; 15 por defecto) | API ([database.ts](../../apps/api/src/config/database.ts)) | No | Pública |
+| `RATE_LIMIT_ENABLED` | Activa limitadores en memoria (`true` por defecto; `false` solo en benchmarks) | API ([env.ts](../../apps/api/src/config/env.ts), [rate-limit.middleware.ts](../../apps/api/src/middlewares/rate-limit.middleware.ts)) | No | Pública |
+| `RATE_LIMIT_LOGIN_MAX` | Intentos permitidos en `POST /api/v1/auth/login` por ventana de 15 min (def. 15) | API ([auth.routes.ts](../../apps/api/src/modules/auth/auth.routes.ts)) | No | Pública |
+| `RATE_LIMIT_REGISTER_MAX` | Intentos permitidos en `POST /api/v1/auth/register` por ventana de 15 min (def. 15) | API ([auth.routes.ts](../../apps/api/src/modules/auth/auth.routes.ts)) | No | Pública |
+| `RATE_LIMIT_RADAR_MAX` | Reportes permitidos en `POST /api/v1/radar/report` por ventana de 5 min (def. 30) | API ([radar.routes.ts](../../apps/api/src/modules/radar/radar.routes.ts)) | No | Pública |
 
 Qué ocurre si falta una variable obligatoria:
 

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { Button } from './Button';
 import { Alert } from './Alert';
+import { PrototypeNotice } from './PrototypeNotice';
 
 interface ReportedPost {
   id: string;
@@ -245,6 +246,10 @@ export function ModerationConsole() {
 
   return (
     <div className="flex flex-col gap-6 text-left max-w-5xl mx-auto select-none">
+      <PrototypeNotice
+        badge="Prototipo local"
+        message="La cola de reportes y sanciones de Moderación se simula localmente en localStorage; no modifica publicaciones reales en PostgreSQL."
+      />
       
       {/* Cabecera del Panel */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b border-secondary/15 pb-4">

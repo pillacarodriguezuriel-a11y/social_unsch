@@ -1,66 +1,36 @@
 import { Request, Response, NextFunction } from 'express';
-import { RADAR_VOTE_THRESHOLD } from '@social-unsch/contracts';
-import { RadarService } from './radar.service';
+import { RadarHttpHandlers, RadarService } from '@social-unsch/radar-domain';
 
+/**
+ * Adaptador Express del servicio Radar independiente.
+ * Comparte toda la validación, consenso y respuestas con `apps/api` vía `@social-unsch/radar-domain`.
+ */
 export class RadarController {
-  constructor(private readonly radarService: RadarService) {}
+  private readonly handlers: RadarHttpHandlers;
 
-  /**
-   * Obtiene el estado consolidado de afluencia de todos los nodos de Radar.
-   */
+  constructor(radarService: RadarService) {
+    this.handlers = new RadarHttpHandlers(radarService);
+  }
+
   getStatus = async (_req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const status = await this.radarService.getStatus();
-      res.status(200).json(status);
+      const result = await this.handlers.getStatus();
+      res.status(result.status).json(result.body);
     } catch (error) {
       next(error);
     }
   };
 
-  /**
-   * Procesa el reporte de afluencia de un usuario autenticado.
-   */
   submitReport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const { node, status } = req.body || {};
-      const userId = req.user?.userId;
-
-      if (!userId) {
-        res.locals.errorCode = 'ERR_AUTH_UNAUTHORIZED';
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
+      const result = await this.handlers.submitReport({
+        body: req.body,
+        userId: req.user?.userId,
+      });
+      if (result.status >= 400 && (result.body as any)?.code) {
+        res.locals.errorCode = (result.body as any).code;
       }
-
-      if (!node || !status) {
-        res.locals.errorCode = 'ERR_VALIDATION_INVALID_FIELDS';
-        res.status(400).json({
-          error: true,
-          message: 'Faltan parámetros requeridos: node y status.',
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const result = await this.radarService.submitReport(node, status, userId);
-
-      if (result.updated) {
-        res.status(200).json({
-          message: `Reporte registrado. Estado actualizado a: ${status}.`,
-          updated: true,
-          current_status: status,
-        });
-      } else {
-        res.status(200).json({
-          message: 'Reporte registrado. Se necesitan más confirmaciones para actualizar el estado.',
-          updated: false,
-          votes_current: result.votesCount,
-          votes_required: RADAR_VOTE_THRESHOLD,
-        });
-      }
+      res.status(result.status).json(result.body);
     } catch (error) {
       next(error);
     }

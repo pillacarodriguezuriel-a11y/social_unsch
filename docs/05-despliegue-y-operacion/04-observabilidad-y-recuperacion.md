@@ -8,8 +8,10 @@
 |---|---|---|---|
 | Registro de arranque | Sí | Una línea con el puerto y el modo | [server.ts](../../apps/api/src/server.ts) |
 | Registro de conexión a Redis | Sí | Conexión, errores y aviso al agotar reintentos | [redis.ts](../../apps/api/src/config/redis.ts) |
-| Registro de errores no controlados | Sí | `console.error` con el error completo | [error.middleware.ts](../../apps/api/src/middlewares/error.middleware.ts) |
-| Registro de errores del pool | Sí | Errores inesperados de conexiones inactivas | [database.ts](../../apps/api/src/config/database.ts) |
+| Registro de errores no controlados | Sí | JSON estructurado seguro (`requestId`, `errorName`, `message`) sin headers/body | [error.middleware.ts](../../apps/api/src/middlewares/error.middleware.ts) |
+| Registro de errores del pool | Sí | Mensaje de error (`err.message`) sin imprimir credenciales de conexión | [database.ts](../../apps/api/src/config/database.ts) |
+| Documentación interactiva | Sí | `GET /api/openapi.json` y Swagger UI en `GET /api/docs` | [openapi.ts](../../apps/api/src/docs/openapi.ts), [app.ts](../../apps/api/src/app.ts) |
+| Limitación de tasa | Sí (en memoria) | `rate-limit.middleware.ts` (`429 ERR_RATE_LIMIT_EXCEEDED`). No consume cuota de Upstash Free; se reinicia tras spin-down de Render y es por instancia | [rate-limit.middleware.ts](../../apps/api/src/middlewares/rate-limit.middleware.ts) |
 | Registro de solicitudes | Sí | JSON con `timestamp`, `service`, `requestId`, `method`, `path`, `statusCode`, `durationMs` y `errorCode`, en API y Radar | [logging.middleware.ts](../../apps/api/src/middlewares/logging.middleware.ts) |
 | Identificador de solicitud | Sí | `x-request-id` validado, generado si falta y propagado por el proxy | [logging.middleware.ts](../../apps/api/src/middlewares/logging.middleware.ts) |
 | Rutas de salud | Sí, desde la etapa 3 | `GET /health/live` (proceso) y `GET /health/ready` (PostgreSQL crítico; `radar` y, en modo proxy, `feed` no críticos; 503 solo si cae PostgreSQL) | [health.routes.ts](../../apps/api/src/health/health.routes.ts), [composition.ts](../../apps/api/src/composition.ts) |
@@ -129,6 +131,23 @@ Dos medidas habituales: el **tiempo objetivo de recuperación**, cuánto puede t
 | Tiempo de recuperación ante base pausada | Sin medir | Menos de 30 minutos desde que el operador lo detecta |
 | Pérdida aceptable en PostgreSQL | Sin definir; sin respaldos verificados | Como máximo 24 horas |
 | Pérdida aceptable en Redis | Total, por diseño | Sin cambio |
+
+### Procedimiento de respaldo manual y restauración verificada (Supabase Free)
+
+Dado que Supabase Free Nano no ofrece respaldos automáticos diarios ni recuperación puntual (PITR), la recuperación ante pérdida lógica depende de respaldos manuales externos fuera del proveedor:
+
+1. **Generación de respaldo lógico (`pg_dump`)**:
+   ```bash
+   DATABASE_URL="postgresql://<USUARIO>:<CONTRASENA>@<HOST_SUPAVISOR>:5432/postgres?sslmode=require" \
+     node scripts/backup-postgres.js --out backups/social_unsch_YYYY-MM-DD.sql
+   ```
+   El script valida la salida no vacía, omite propietarios/privilegios locales (`--no-owner --no-privileges`) y nunca imprime `DATABASE_URL` en consola. Los respaldos generados no deben subirse a Git.
+2. **Restauración en base limpia (`psql`)**:
+   ```bash
+   psql "$TARGET_DATABASE_URL" -v ON_ERROR_STOP=1 -f backups/social_unsch_YYYY-MM-DD.sql
+   ```
+3. **Verificación automatizada reproducible (`npm run test:backup`)**:
+   El script [`scripts/test-backup-restore.js`](../../scripts/test-backup-restore.js) levanta dos contenedores PostgreSQL 15 aislados (`origen` y `destino`), aplica las 5 migraciones, carga catálogos reales (9 facultades, 31 escuelas, 15 pabellones), siembra registros sintéticos, ejecuta `pg_dump` -> `psql` y valida conteo exacto de tablas, filas e integridad referencial antes de eliminar los contenedores y el archivo temporal.
 
 Estos valores son puntos de partida para discutir, no compromisos ni mediciones.
 

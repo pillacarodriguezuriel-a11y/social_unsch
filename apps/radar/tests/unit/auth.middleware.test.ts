@@ -74,6 +74,18 @@ describe('apps/radar - createRadarAuthGuard', () => {
     );
   });
 
+  it('rechaza con 403 ERR_TERMS_NOT_ACCEPTED cuando has_accepted_terms es false', () => {
+    const token = generateTestToken({ user_id: 'user-no-terms', has_accepted_terms: false });
+    req.headers = { authorization: `Bearer ${token}` };
+
+    authGuard(req as Request, res as Response, next);
+    expect(res.status).toHaveBeenCalledWith(403);
+    expect(res.json).toHaveBeenCalledWith(
+      expect.objectContaining({ error: true, code: 'ERR_TERMS_NOT_ACCEPTED' })
+    );
+    expect(next).not.toHaveBeenCalled();
+  });
+
   it('adjunta req.user derivado exclusivamente de la firma del token y llama a next()', () => {
     const token = generateTestToken({ user_id: 'usuario-legitimo-123', role: 'student' });
     req.headers = { authorization: `Bearer ${token}` };

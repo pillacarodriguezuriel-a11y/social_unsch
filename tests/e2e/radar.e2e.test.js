@@ -32,7 +32,7 @@ let radar, apiProxy, apiLocal, apiBlackHole, blackHole;
 let userToken; // token emitido por la API real tras registro e inicio de sesión
 
 const sign = (userId, opts = {}, key = keys.privateKey) =>
-  jwt.sign({ user_id: userId, role: 'student' }, key, { algorithm: 'RS256', expiresIn: '1h', ...opts });
+  jwt.sign({ user_id: userId, role: 'student', has_accepted_terms: true }, key, { algorithm: 'RS256', expiresIn: '1h', ...opts });
 const auth = (token, extra = {}) => ({ authorization: `Bearer ${token}`, ...extra });
 
 async function call(base, p, { method = 'GET', headers = {}, body } = {}) {
@@ -80,7 +80,18 @@ describe('Radar con infraestructura real', () => {
     assert.equal(reg.status, 201, JSON.stringify(reg.body));
     const login = await call(apiProxy.url, '/api/v1/auth/login', { method: 'POST', body: { email, password } });
     assert.equal(login.status, 200, JSON.stringify(login.body));
-    userToken = login.body.access_token;
+    const preTermsToken = login.body.access_token;
+    const beforeTerms = await call(apiProxy.url, STATUS, { headers: auth(preTermsToken) });
+    assert.equal(beforeTerms.status, 403);
+    assert.equal(beforeTerms.body?.code, 'ERR_TERMS_NOT_ACCEPTED');
+
+    const accepted = await call(apiProxy.url, '/api/v1/users/accept-terms', {
+      method: 'PATCH',
+      headers: auth(preTermsToken),
+    });
+    assert.equal(accepted.status, 200, JSON.stringify(accepted.body));
+    userToken = accepted.body.access_token;
+    assert.ok(userToken, 'accept-terms debe devolver un access_token renovado');
   }, { timeout: 240000 });
 
   after(async () => {

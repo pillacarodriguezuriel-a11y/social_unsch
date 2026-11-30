@@ -1,21 +1,24 @@
 # Estado actual y evidencias
 
-> **Estado de referencia vigente: [Cierre de la migración](../migracion/ETAPA_08_CIERRE_MIGRACION.md) (2026-11-25).** `main` está en `452f9d6` con las etapas 1 a 7 fusionadas (PR #7, #8, #9, #10 y #11; nota: `main` `452f9d6` falló `test-real` y `e2e-feed` en CI [45492869658](https://github.com/pillacarodriguezuriel-a11y/social_unsch/actions/runs/45492869658), corregido en `codex/etapa-8-cierre-migracion` `f93847c`). Los servicios `apps/radar` y `apps/feed` están implementados y probados, **ninguno desplegado**; en producción siguen `RADAR_MODE=local` y `FEED_MODE=local`. La observación de producción del **2026-11-25** ([etapa8-production-2026-11-25.json](../migracion/evidencias/etapa8-production-2026-11-25.json)) confirmó Vercel `/login` 200 (1,06 s), API `/health/live` 200 (32,67 s en frío), `/health/ready` 200 `ready` (`database: up`, `radar: up`, sin `feed`), `/api/v1/catalogs` 200, `/api/v1/radar/status` 401, `/api/v1/feed` 401, y 404 en los dominios previstos para Radar y Feed; **el SHA activo en Render sigue sin confirmar**. El periodo de observación de 14 días no ha comenzado para ninguno de los dos servicios.
+> **Estado vigente (2026-11-29 · Release académico en capa gratuita · rama `free_tier_academic_release`).** Ver [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md) y [Cierre del release académico](../migracion/RELEASE_ACADEMICO_CAPA_GRATUITA.md).
 >
-> Los resultados históricos que siguen conservan su alcance temporal; la fotografía es del 2026-10-30.
+> - **Topología aprobada sin presupuesto (Opción A):** `apps/web` en Vercel Hobby + una sola instancia `apps/api` en Render Free con `RADAR_MODE=local`, `FEED_MODE=local`, `TRUST_PROXY=1`, `DB_POOL_MAX=15`, `RATE_LIMIT_ENABLED=true`, conectada a Supabase Free (PostgreSQL Nano) y Upstash Free (Redis). `apps/radar` y `apps/feed` permanecen consolidados (`@social-unsch/radar-domain`, `@social-unsch/feed-domain`) y validados en desarrollo, CI y pruebas locales, con **activación distribuida en producción explícitamente diferida**.
+> - **Observación de producción previa (`origin/main`, 2026-11-29):** comprobación GET de solo lectura mostró `/health/live` 200 en **17 354 ms** (arranque en frío en Render Free, con cabecera `x-request-id`), `/health/ready` 200 `{"status":"ready","checks":{"database":"up","radar":"up"}}`, `/login` en Vercel 200 en **731 ms**, y 404 en los subdominios previos de Radar y Feed.
+> - **Documentación OpenAPI / Swagger UI:** `apps/api` expone `GET /api/openapi.json` y Swagger UI en `GET /api/docs` para las **18 rutas** públicas implementadas ([openapi.json](../api/openapi.json)), verificadas mediante `npm run openapi:validate` y pruebas automáticas de alineamiento (`apps/api/tests/integration/openapi.test.ts`).
+>
+> Las tablas inferiores posteriores a 2026-11-29 conservan el registro histórico de etapas previas con su fecha explícita.
 
-Fotografía verificable del 2026-10-30. No incluye credenciales: no se leyó ningún archivo `.env`.
+Fotografía actualizada del release académico al 2026-11-29 (verificación local + CI + infraestructura desechable Docker). No incluye credenciales ni archivos `.env`.
 
 ## Repositorio
 
 | Dato | Valor |
 |---|---|
-| Rama de referencia | `main` |
-| Commit del código | `b763885`, fusión del PR n.º 5 (2026-10-30, 13:07 UTC) |
-| Commit anterior de `main` | `96783ef` (fusión del PR n.º 4) |
-| Fusión | Se hizo con `test-real` en rojo |
-| Pull requests abiertos | Ninguno de la etapa 4 |
-| Workspaces | `packages/contracts`, `apps/api`, `apps/web`, `apps/radar` |
+| Rama candidata del release académico | `free_tier_academic_release` (sobre `origin/main` `03726a9`) |
+| Decisión arquitectónica vigente | [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md) (Opción A: capa gratuita 0 USD) |
+| Workspaces | `packages/contracts`, `packages/radar-domain`, `packages/feed-domain`, `apps/api`, `apps/radar`, `apps/feed`, `apps/web` |
+| Documentación API | 18 rutas en `/api/openapi.json` + Swagger UI `/api/docs` ([openapi.json](../api/openapi.json)) |
+| Auditoría de dependencias (`npm audit fix` aplicado sin `--force`) | En producción (`--omit=dev`): **6 vulnerabilidades** (4 altas, 2 críticas: `next@14.2.35`/`postcss`, `zod <4.6.6`, `tar` bajo `@mapbox/node-pre-gyp`); total con devDependencies: **24** (18 moderadas, 4 altas, 2 críticas) por requerir saltos mayores incompatibles (`next@16`, `zod@4`, `jest@29.7.0`) |
 
 Archivos sin seguimiento presentes al revisar, ajenos a este trabajo: `Social_UNSCH_Propuesta_Tecnica_y_Arquitectura.docx`, `TEST_REPORT.md`, `documento_qa/`, `reporte_despliegue_y_pendientes.md` y `skill/Social_unsch_informe/`. Los dos informes en Markdown se leyeron como contexto; describen estados antiguos, anteriores al monorepo.
 
@@ -86,23 +89,25 @@ Solicitudes GET de solo lectura, 2026-10-30, 12:51 y 13:10 UTC. La tabla muestra
 
 No se usó ninguna cuenta ni se escribió en producción. El commit exacto de la API en Render no se pudo determinar.
 
-## Infraestructura documentada
+## Infraestructura documentada (al 2026-11-29)
 
 | Pieza | Estado |
 |---|---|
 | `docker-compose.yml` | PostgreSQL 15 y Redis 7 para desarrollo |
-| CI | [ci.yml](../../.github/workflows/ci.yml), solo en `push` a `main` y PR hacia `main` |
-| `vercel.json`, `render.yaml`, `Dockerfile` | No existen; la configuración vive en los paneles |
-| Paneles de Vercel, Render, Supabase y Upstash | Sin acceso; ver [Mapa de despliegue](../05-despliegue-y-operacion/01-mapa-de-despliegue.md) |
+| CI ([ci.yml](../../.github/workflows/ci.yml)) | Unificación costo-consciente sobre Node `20.14.0` LTS con caché `npm`, cancelación de corridas previas (`concurrency.cancel-in-progress`), retención de 7 días y jobs `verify` (incluye `openapi:validate`), `test-real` (`api` + `feed`), `e2e-http`, y `browser-e2e` (`workflow_dispatch` / push a `main` / PR) |
+| Despliegue declarativo ([render.yaml](../../render.yaml) y [vercel.json](../../apps/web/vercel.json)) | Definidos para la Opción A gratuita: `apps/api` Web Service (`plan: free`) en Render con `RADAR_MODE=local` y `FEED_MODE=local`, y `apps/web` en Vercel |
+| Respaldos locales ([backup-postgres.js](../../scripts/backup-postgres.js)) | Respaldo lógico (`pg_dump` vía cliente local o Docker) y prueba automatizada de restauración e integridad (`npm run test:backup`) |
+| Paneles de Vercel, Render, Supabase y Upstash | Sin acceso a las cuentas del propietario desde el repositorio; ver [Mapa de despliegue](../05-despliegue-y-operacion/01-mapa-de-despliegue.md) |
 
-## Estado por etapa
+## Estado por ámbito (al 2026-11-29)
 
-| Etapa | Estado |
+| Ámbito | Estado |
 |---|---|
-| 1 y 2 | IMPLEMENTADO |
-| 3 | IMPLEMENTADO, en producción |
-| 4 | IMPLEMENTADO PARCIALMENTE: separación validada en local y CI; servicio sin desplegar |
-| 5 a 8 | PROPUESTO |
+| Etapas 1 a 3 (API modular + Redis/PG + migraciones) | **IMPLEMENTADO Y ACTIVO** en producción (`origin/main`) |
+| Dominios extraídos (`@social-unsch/radar-domain`, `@social-unsch/feed-domain`, `apps/radar`, `apps/feed`) | **IMPLEMENTADOS, CONSOLIDADOS Y VALIDADOS EN LOCAL**; despliegue distribuido en Render Free **DIFERIDO EXPLÍCITAMENTE** ([ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)) |
+| Documentación OpenAPI 3.0.3 y Swagger UI (`/api/docs`) | **IMPLEMENTADO Y VERIFICADO** (`18` rutas sincronizadas con `openapi:validate`) |
+| Endurecimiento de seguridad, términos y limitación de tasa | **IMPLEMENTADO Y PROBADO** (normalización de correo, 400 en entradas inválidas, `requireTermsAccepted` + JWT renovado, `TRUST_PROXY=1`, 429 en memoria, eliminación de scripts heredados riesgosos) |
+| Release académico en capa gratuita (`0 USD`) | **LISTO PARA CANDIDATO DE LIBERACIÓN** en rama `free_tier_academic_release` (pendiente aprobación/despliegue en Render y Vercel) |
 
 Ver también: [Pendientes](08-pendientes.md) · [Métricas](06-metricas.md) · [Plan de migración](03-plan-de-migracion.md)
 

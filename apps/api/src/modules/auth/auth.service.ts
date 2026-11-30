@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import bcrypt from 'bcrypt';
 import { AuthRepository, CreateUserInput } from './auth.repository';
 import { AppError } from '../../shared/errors/AppError';
@@ -9,15 +10,17 @@ export class AuthService {
 
   /**
    * Procesa el registro de un nuevo usuario.
-   * Verifica la unicidad del correo, hashea la contraseña de forma segura con 12 salt rounds
-   * y guarda el perfil del usuario.
+   * Normaliza el correo, verifica unicidad (incluyendo colisión concurrente 23505),
+   * hashea la contraseña con bcrypt (cost factor 12) y persiste el perfil.
    */
   async register(input: CreateUserInput) {
+    const normalizedEmail = input.email.trim().toLowerCase();
+
     // Aplicar política centralizada de roles (rechaza administrator y roles desconocidos)
     assertPublicRegistrationRole(input.role);
 
     // Verificar si el correo ya existe en la base de datos
-    const existingUser = await this.authRepository.findByEmail(input.email);
+    const existingUser = await this.authRepository.findByEmail(normalizedEmail);
     if (existingUser) {
       throw new AppError(
         'Este correo electrónico ya se encuentra registrado en el sistema.',
@@ -30,11 +33,32 @@ export class AuthService {
     const saltRounds = 12;
     const passwordHash = await bcrypt.hash(input.password_hash, saltRounds);
 
-    // Crear el usuario con la contraseña hasheada
-    const newUser = await this.authRepository.create({
-      ...input,
-      password_hash: passwordHash,
-    });
+    // Crear el usuario con el correo normalizado y la contraseña hasheada
+    let newUser;
+    try {
+      newUser = await this.authRepository.create({
+        ...input,
+        email: normalizedEmail,
+        password_hash: passwordHash,
+      });
+    } catch (error: unknown) {
+      const pgCode = (error as { code?: string })?.code;
+      if (pgCode === '23505') {
+        throw new AppError(
+          'Este correo electrónico ya se encuentra registrado en el sistema.',
+          400,
+          'ERR_AUTH_EMAIL_EXISTS'
+        );
+      }
+      if (pgCode === '23503') {
+        throw new AppError(
+          'La escuela profesional especificada no existe en el catálogo.',
+          400,
+          'ERR_VALIDATION_INVALID_FIELDS'
+        );
+      }
+      throw error;
+    }
 
     return {
       success: true,
@@ -45,11 +69,13 @@ export class AuthService {
 
   /**
    * Procesa la autenticación del usuario mediante correo institucional y contraseña.
-   * Compara criptográficamente la contraseña y genera un token JWT de 24 horas de vigencia.
+   * Normaliza el correo, compara criptográficamente la contraseña y genera un token JWT de 24 horas.
    */
   async login(email: string, passwordPlain: string) {
-    // Buscar usuario por correo electrónico
-    const user = await this.authRepository.findByEmail(email);
+    const normalizedEmail = email.trim().toLowerCase();
+
+    // Buscar usuario por correo electrónico normalizado
+    const user = await this.authRepository.findByEmail(normalizedEmail);
     if (!user) {
       // Usar error genérico para no revelar la existencia o inexistencia de cuentas por seguridad
       throw new AppError(
@@ -69,8 +95,9 @@ export class AuthService {
       );
     }
 
-    // El payload JWT debe contener exactamente los campos indicados
+    // El payload JWT incluye jti único y el estado de aceptación de términos
     const payload = {
+      jti: crypto.randomUUID(),
       user_id: user.id,
       role: user.role,
       school_id: user.professional_school_id,

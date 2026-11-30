@@ -58,6 +58,7 @@ test('detecta una infracción por cada regla', () => {
     'apps/feed/src/a.ts': "import { createApp } from '@social-unsch/api';",
     'apps/feed/src/b.ts': "import { Component } from '@social-unsch/web';",
     'packages/feed-domain/src/index.ts': "import { Pool } from 'pg';",
+    'packages/radar-domain/src/index.ts': "import Redis from 'ioredis';",
   });
 
   const rules = checkBoundaries(root).map((v) => `${v.rule}:${v.file}`);
@@ -69,6 +70,7 @@ test('detecta una infracción por cada regla', () => {
     'feed-sin-api:apps/feed/src/a.ts',
     'feed-sin-web:apps/feed/src/b.ts',
     'modulos-aislados:apps/api/src/modules/feed/feed.service.ts',
+    'radar-domain-puro:packages/radar-domain/src/index.ts',
     'radar-sin-api:apps/radar/src/a.ts',
     'radar-sin-conexiones:apps/api/src/modules/radar/radar.repository.ts',
     'radar-sin-conexiones:apps/api/src/modules/radar/radar.repository.ts',

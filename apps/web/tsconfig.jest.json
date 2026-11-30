@@ -6,8 +6,8 @@
     "jsx": "react-jsx",
     "noEmit": true,
     "incremental": false,
-    "types": ["node", "jest"]
+    "types": ["node", "jest", "@testing-library/jest-dom"]
   },
-  "include": ["app/lib/**/*", "tests/**/*"],
+  "include": ["app/**/*", "components/**/*", "tests/**/*"],
   "exclude": ["node_modules"]
 }

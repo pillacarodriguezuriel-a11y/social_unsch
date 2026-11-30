@@ -14,7 +14,8 @@
     "typecheck": "npm run build --prefix ../../packages/feed-domain && tsc --noEmit --project tsconfig.json && tsc --noEmit --project tsconfig.jest.json",
     "test": "jest",
     "test:watch": "jest --watch",
-    "test:coverage": "jest --coverage"
+    "test:coverage": "jest --coverage",
+    "test:real": "jest --config jest.real.config.ts --runInBand"
   },
   "dependencies": {
     "@social-unsch/contracts": "1.0.0",

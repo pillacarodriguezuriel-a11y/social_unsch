@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Button } from '../../../components/ui/Button';
 import { Alert } from '../../../components/ui/Alert';
+import { PrototypeNotice } from '../../../components/ui/PrototypeNotice';
 
 type JobType = 'all' | 'internship' | 'part_time' | 'full_time' | 'remote' | 'research';
 type JobArea = 'all' | 'tech' | 'admin' | 'health' | 'engineering' | 'law' | 'education' | 'research';
@@ -338,6 +339,10 @@ export default function JobsPage() {
 
   return (
     <div className="flex flex-col gap-6 select-none max-w-5xl mx-auto">
+      <PrototypeNotice
+        badge="Catálogo demostración"
+        message="Las convocatorias y postulaciones de Bolsa Laboral son datos estáticos de demostración en el navegador; no persisten en servidor."
+      />
 
       {/* Cabecera */}
       <div className="flex flex-col gap-2">

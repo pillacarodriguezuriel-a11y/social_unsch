@@ -4,6 +4,7 @@ const config: Config = {
   testEnvironment: 'node',
   moduleNameMapper: {
     '^@social-unsch/contracts$': '<rootDir>/../../packages/contracts/src/index.ts',
+    '^@social-unsch/radar-domain$': '<rootDir>/../../packages/radar-domain/src/index.ts',
   },
   transform: {
     '^.+\\.tsx?$': [
@@ -15,10 +16,10 @@ const config: Config = {
     ],
   },
   testMatch: [
-    '<rootDir>/tests/unit/**/*.test.ts',
-    '<rootDir>/tests/integration/**/*.test.ts',
-    '<rootDir>/tests/contract/**/*.test.ts',
-    '<rootDir>/tests/parity/**/*.test.ts',
+    '**/tests/unit/**/*.test.ts',
+    '**/tests/integration/**/*.test.ts',
+    '**/tests/contract/**/*.test.ts',
+    '**/tests/parity/**/*.test.ts',
   ],
   collectCoverageFrom: [
     'src/**/*.ts',

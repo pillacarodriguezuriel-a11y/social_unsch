@@ -11,7 +11,7 @@ const config: Config = {
   transform: {
     '^.+\.tsx?$': ['ts-jest', { tsconfig: 'tsconfig.jest.json', isolatedModules: true }],
   },
-  testMatch: ['<rootDir>/tests/**/*.test.ts'],
+  testMatch: ['**/tests/**/*.test.ts', '**/tests/**/*.test.tsx'],
   clearMocks: true,
   restoreMocks: true,
 };

@@ -161,6 +161,36 @@ describe('AuthService', () => {
       expect(mockQuery).not.toHaveBeenCalled();
       expect(mockBcryptHash).not.toHaveBeenCalled();
     });
+
+    it('should map concurrent PG unique violation (23505) to 400 ERR_AUTH_EMAIL_EXISTS', async () => {
+      mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      mockBcryptHash.mockResolvedValueOnce(HASHED_PASSWORD);
+      mockQuery.mockRejectedValueOnce(Object.assign(new Error('duplicate key'), { code: '23505' }));
+
+      await expect(authService.register(registerInput)).rejects.toMatchObject({
+        statusCode: 400,
+        errorCode: 'ERR_AUTH_EMAIL_EXISTS',
+      });
+    });
+
+    it('should map PG foreign-key violation (23503) to 400 ERR_VALIDATION_INVALID_FIELDS', async () => {
+      mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      mockBcryptHash.mockResolvedValueOnce(HASHED_PASSWORD);
+      mockQuery.mockRejectedValueOnce(Object.assign(new Error('fk violation'), { code: '23503' }));
+
+      await expect(authService.register(registerInput)).rejects.toMatchObject({
+        statusCode: 400,
+        errorCode: 'ERR_VALIDATION_INVALID_FIELDS',
+      });
+    });
+
+    it('should rethrow unexpected database errors during register create()', async () => {
+      mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
+      mockBcryptHash.mockResolvedValueOnce(HASHED_PASSWORD);
+      mockQuery.mockRejectedValueOnce(new Error('unexpected connection drop'));
+
+      await expect(authService.register(registerInput)).rejects.toThrow('unexpected connection drop');
+    });
   });
 
   // ══════════════════════════════════════════════════════════════════════════════
@@ -193,9 +223,10 @@ describe('AuthService', () => {
       expect(result.user.credits_balance).toBe(150);
       expect(result.user.has_accepted_terms).toBe(true);
 
-      // JWT signing was called with the correct payload shape
+      // JWT signing was called with the correct payload shape including jti
       expect(mockSignAccessToken).toHaveBeenCalledWith(
         expect.objectContaining({
+          jti: expect.any(String),
           user_id: mockUserRow.id,
           role: 'student',
           school_id: mockUserRow.professional_school_id,

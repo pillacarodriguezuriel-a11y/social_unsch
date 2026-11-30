@@ -161,6 +161,35 @@ describe('loadServerConfig', () => {
       expect(problemsOf({ ...base, FEED_MODE: 'remoto' })).toEqual(["FEED_MODE debe ser 'local' o 'proxy'."]);
     });
   });
+
+  describe('TRUST_PROXY y RATE_LIMIT_ENABLED', () => {
+    it('usa trustProxy=false en desarrollo y trustProxy=1 en producción por defecto', () => {
+      expect(loadServerConfig(base).trustProxy).toBe(false);
+      expect(
+        loadServerConfig({ ...base, NODE_ENV: 'production', ALLOWED_ORIGINS: 'https://app.ejemplo', REDIS_URL: 'rediss://r:6379' }).trustProxy
+      ).toBe(1);
+    });
+
+    it('acepta false/0/1..5 y rechaza true o valores fuera de rango en TRUST_PROXY', () => {
+      expect(loadServerConfig({ ...base, TRUST_PROXY: '0' }).trustProxy).toBe(false);
+      expect(loadServerConfig({ ...base, TRUST_PROXY: 'false' }).trustProxy).toBe(false);
+      expect(loadServerConfig({ ...base, TRUST_PROXY: '2' }).trustProxy).toBe(2);
+      expect(problemsOf({ ...base, TRUST_PROXY: 'true' })[0]).toMatch(/TRUST_PROXY/);
+      expect(problemsOf({ ...base, TRUST_PROXY: '9' })[0]).toMatch(/TRUST_PROXY/);
+    });
+
+    it('advierte si RATE_LIMIT_ENABLED=false en producción', () => {
+      const cfg = loadServerConfig({
+        ...base,
+        NODE_ENV: 'production',
+        ALLOWED_ORIGINS: 'https://app.ejemplo',
+        REDIS_URL: 'rediss://r:6379',
+        RATE_LIMIT_ENABLED: 'false',
+      });
+      expect(cfg.rateLimitEnabled).toBe(false);
+      expect(cfg.warnings.some((w) => w.includes('RATE_LIMIT_ENABLED=false'))).toBe(true);
+    });
+  });
 });
 
 describe('resolveAllowedOrigins', () => {
