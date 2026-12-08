@@ -81,6 +81,8 @@ export class MediaController {
 
       res.setHeader('Content-Type', content.mimeType);
       res.setHeader('X-Content-Type-Options', 'nosniff');
+      // Permitir incrustación de imágenes firmadas desde el frontend en Vercel (otro origen)
+      res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
       res.setHeader(
         'Content-Disposition',
         `${content.disposition}; filename="${sanitizeDownloadFilename(content.originalFilename)}"`

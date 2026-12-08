@@ -143,6 +143,7 @@ describe('Shared Media Routes — Integration', () => {
     expect(getRes.status).toBe(200);
     expect(getRes.headers['content-type']).toContain('image/png');
     expect(getRes.headers['x-content-type-options']).toBe('nosniff');
+    expect(getRes.headers['cross-origin-resource-policy']).toBe('cross-origin');
 
     // Attempting to overwrite an already finalized file -> 409 ERR_MEDIA_ALREADY_FINALIZED
     mockQuery.mockResolvedValueOnce({ rows: [readyRow] });
