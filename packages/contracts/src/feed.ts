@@ -63,6 +63,18 @@ export type FeedCreateRequest = z.infer<typeof FeedCreateRequestSchema>;
  * (dependencia documentada mientras PostgreSQL sea compartido) y son cadena
  * vacía si el autor ya no existe.
  */
+export const FeedAttachmentSchema = z
+  .object({
+    id: z.string().min(1),
+    mime_type: z.string().min(1),
+    size_bytes: z.number().int().nonnegative(),
+    width: z.number().int().nullable(),
+    height: z.number().int().nullable(),
+    original_filename: z.string().min(1),
+    url: z.string().min(1),
+  })
+  .strict();
+
 export const FeedPostSchema = z
   .object({
     id: z.string().min(1),
@@ -74,6 +86,10 @@ export const FeedPostSchema = z
     created_at: z.string(),
     author_name: z.string(),
     author_role: z.string(),
+    attachments: z.array(FeedAttachmentSchema).optional(),
+    likes_count: z.number().int().nonnegative().optional(),
+    liked_by_me: z.boolean().optional(),
+    comments_count: z.number().int().nonnegative().optional(),
   })
   .strict();
 export type FeedPost = z.infer<typeof FeedPostSchema>;

@@ -15,6 +15,8 @@ export interface TokenPayload {
   facultad_id: number | null;
   escuela_id: number | null;
   ciclo: number | null;
+  iat?: number;
+  exp?: number;
 }
 
 /**

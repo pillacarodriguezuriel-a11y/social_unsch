@@ -1,4 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
+import { getAuthenticatedUserId } from '../../middlewares/auth.middleware';
+import { parseOrThrow } from '../../shared/errors/AppError';
+import { parseOptionalPositiveInt, parseOptionalString } from '../../shared/utils/query';
 import { WikiService } from './wiki.service';
 import {
   createWikiFileSchema,
@@ -7,23 +10,12 @@ import {
   wikiFileIdSchema,
 } from './wiki.validators';
 
-const parseOptPositiveInt = (raw: unknown): number | undefined => {
-  if (raw === undefined || raw === null || raw === '') return undefined;
-  const n = Number(raw);
-  return Number.isInteger(n) && n > 0 ? n : undefined;
-};
-
 export class WikiController {
   constructor(private readonly service: WikiService = new WikiService()) {}
 
   getCredits = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const data = await this.service.getCreditsSummary(userId);
+      const data = await this.service.getCreditsSummary(getAuthenticatedUserId(req));
       res.status(200).json({ data });
     } catch (error) {
       next(error);
@@ -32,20 +24,15 @@ export class WikiController {
 
   listFiles = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const result = await this.service.listFiles(userId, {
-        facultyId: parseOptPositiveInt(req.query.faculty_id),
-        schoolId: parseOptPositiveInt(req.query.school_id),
-        academicCycle: parseOptPositiveInt(req.query.academic_cycle),
-        materialType: typeof req.query.material_type === 'string' && req.query.material_type ? req.query.material_type : undefined,
-        q: typeof req.query.q === 'string' ? req.query.q : undefined,
+      const result = await this.service.listFiles(getAuthenticatedUserId(req), {
+        facultyId: parseOptionalPositiveInt(req.query.faculty_id),
+        schoolId: parseOptionalPositiveInt(req.query.school_id),
+        academicCycle: parseOptionalPositiveInt(req.query.academic_cycle),
+        materialType: parseOptionalString(req.query.material_type),
+        q: parseOptionalString(req.query.q),
         mine: req.query.mine === 'true',
-        page: parseOptPositiveInt(req.query.page) ?? 1,
-        limit: parseOptPositiveInt(req.query.limit) ?? 20,
+        page: parseOptionalPositiveInt(req.query.page, 1),
+        limit: parseOptionalPositiveInt(req.query.limit, 20),
       });
       res.status(200).json(result);
     } catch (error) {
@@ -55,24 +42,9 @@ export class WikiController {
 
   createFile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const parsed = createWikiFileSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const data = await this.service.createFile({
-        ownerId: userId,
-        ...parsed.data,
-      });
+      const ownerId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(createWikiFileSchema, req.body);
+      const data = await this.service.createFile({ ownerId, ...parsed });
       res.status(201).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -81,30 +53,10 @@ export class WikiController {
 
   downloadFile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = wikiFileIdSchema.safeParse(req.params.file_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const bodyCheck = downloadWikiFileSchema.safeParse(req.body ?? {});
-      if (!bodyCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: bodyCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const data = await this.service.downloadFile(idCheck.data, userId, bodyCheck.data.idempotency_key);
+      const userId = getAuthenticatedUserId(req);
+      const fileId = parseOrThrow(wikiFileIdSchema, req.params.file_id);
+      const body = parseOrThrow(downloadWikiFileSchema, req.body ?? {});
+      const data = await this.service.downloadFile(fileId, userId, body.idempotency_key);
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -113,30 +65,10 @@ export class WikiController {
 
   updateFile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = wikiFileIdSchema.safeParse(req.params.file_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const parsed = updateWikiFileSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const data = await this.service.updateFileMetadata(idCheck.data, userId, parsed.data);
+      const userId = getAuthenticatedUserId(req);
+      const fileId = parseOrThrow(wikiFileIdSchema, req.params.file_id);
+      const parsed = parseOrThrow(updateWikiFileSchema, req.body);
+      const data = await this.service.updateFileMetadata(fileId, userId, parsed);
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -145,21 +77,9 @@ export class WikiController {
 
   deleteFile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = wikiFileIdSchema.safeParse(req.params.file_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const data = await this.service.deleteFile(idCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const fileId = parseOrThrow(wikiFileIdSchema, req.params.file_id);
+      const data = await this.service.deleteFile(fileId, userId);
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -168,21 +88,9 @@ export class WikiController {
 
   toggleVote = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = wikiFileIdSchema.safeParse(req.params.file_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const data = await this.service.toggleVote(idCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const fileId = parseOrThrow(wikiFileIdSchema, req.params.file_id);
+      const data = await this.service.toggleVote(fileId, userId);
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);

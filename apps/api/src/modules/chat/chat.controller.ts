@@ -1,4 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
+import { getAuthenticatedUserId } from '../../middlewares/auth.middleware';
+import { parseOrThrow } from '../../shared/errors/AppError';
+import { parseOptionalPositiveInt, parseOptionalString } from '../../shared/utils/query';
 import { ChatService } from './chat.service';
 import {
   blockUserSchema,
@@ -14,13 +17,8 @@ export class ChatController {
 
   listConversations = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const limit = req.query.limit ? Number(req.query.limit) : undefined;
-      const data = await this.chatService.listConversations(userId, Number.isFinite(limit) ? limit : undefined);
+      const userId = getAuthenticatedUserId(req);
+      const data = await this.chatService.listConversations(userId, parseOptionalPositiveInt(req.query.limit));
       res.status(200).json({ data });
     } catch (error) {
       next(error);
@@ -29,27 +27,15 @@ export class ChatController {
 
   startConversation = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const parsed = startConversationSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(startConversationSchema, req.body);
       const result = await this.chatService.startConversation({
         requesterId: userId,
-        peerUserId: parsed.data.peer_user_id,
-        origin: parsed.data.origin,
-        referenceId: parsed.data.reference_id,
-        introMessage: parsed.data.intro_message,
-        clientMessageId: parsed.data.client_message_id,
+        peerUserId: parsed.peer_user_id,
+        origin: parsed.origin,
+        referenceId: parsed.reference_id,
+        introMessage: parsed.intro_message,
+        clientMessageId: parsed.client_message_id,
       });
       res.status(201).json({ success: true, data: result });
     } catch (error) {
@@ -59,30 +45,10 @@ export class ChatController {
 
   respondContext = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = uuidParamSchema.safeParse(req.params.context_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const bodyCheck = respondContextSchema.safeParse(req.body);
-      if (!bodyCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: bodyCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const updated = await this.chatService.respondToContext(idCheck.data, userId, bodyCheck.data.action);
+      const userId = getAuthenticatedUserId(req);
+      const contextId = parseOrThrow(uuidParamSchema, req.params.context_id);
+      const body = parseOrThrow(respondContextSchema, req.body);
+      const updated = await this.chatService.respondToContext(contextId, userId, body.action);
       res.status(200).json({ success: true, data: updated });
     } catch (error) {
       next(error);
@@ -91,42 +57,19 @@ export class ChatController {
 
   listMessages = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const convCheck = uuidParamSchema.safeParse(req.params.conversation_id);
-      if (!convCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: convCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const limit = req.query.limit ? Number(req.query.limit) : 30;
-      const beforeCreatedAt =
-        typeof req.query.before_created_at === 'string' ? req.query.before_created_at : undefined;
-      const beforeId = typeof req.query.before_id === 'string' ? req.query.before_id : undefined;
-      const afterCreatedAt =
-        typeof req.query.after_created_at === 'string' ? req.query.after_created_at : undefined;
-      const afterId = typeof req.query.after_id === 'string' ? req.query.after_id : undefined;
-
-      if ((beforeId && !uuidParamSchema.safeParse(beforeId).success) || (afterId && !uuidParamSchema.safeParse(afterId).success)) {
-        res.status(400).json({
-          error: true,
-          message: 'El cursor de identificador debe ser un UUID válido.',
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
+      const conversationId = parseOrThrow(uuidParamSchema, req.params.conversation_id);
+      const beforeCreatedAt = parseOptionalString(req.query.before_created_at);
+      const beforeIdRaw = parseOptionalString(req.query.before_id);
+      const beforeId = beforeIdRaw ? parseOrThrow(uuidParamSchema, beforeIdRaw) : undefined;
+      const afterCreatedAt = parseOptionalString(req.query.after_created_at);
+      const afterIdRaw = parseOptionalString(req.query.after_id);
+      const afterId = afterIdRaw ? parseOrThrow(uuidParamSchema, afterIdRaw) : undefined;
 
       const result = await this.chatService.listMessages({
-        conversationId: convCheck.data,
+        conversationId,
         userId,
-        limit: Number.isFinite(limit) ? limit : 30,
+        limit: parseOptionalPositiveInt(req.query.limit, 30),
         beforeCreatedAt,
         beforeId,
         afterCreatedAt,
@@ -145,39 +88,17 @@ export class ChatController {
 
   sendMessage = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const convCheck = uuidParamSchema.safeParse(req.params.conversation_id);
-      if (!convCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: convCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const parsed = sendMessageSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
+      const userId = getAuthenticatedUserId(req);
+      const conversationId = parseOrThrow(uuidParamSchema, req.params.conversation_id);
+      const parsed = parseOrThrow(sendMessageSchema, req.body);
       const result = await this.chatService.sendMessage({
-        conversationId: convCheck.data,
+        conversationId,
         senderId: userId,
-        body: parsed.data.body,
-        origin: parsed.data.origin,
-        referenceId: parsed.data.reference_id,
-        clientMessageId: parsed.data.client_message_id,
+        body: parsed.body,
+        origin: parsed.origin,
+        referenceId: parsed.reference_id,
+        clientMessageId: parsed.client_message_id,
       });
-
       res.status(result.deduplicated ? 200 : 201).json({
         success: true,
         deduplicated: result.deduplicated,
@@ -190,21 +111,9 @@ export class ChatController {
 
   markRead = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const convCheck = uuidParamSchema.safeParse(req.params.conversation_id);
-      if (!convCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: convCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const result = await this.chatService.markRead(convCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const conversationId = parseOrThrow(uuidParamSchema, req.params.conversation_id);
+      const result = await this.chatService.markRead(conversationId, userId);
       res.status(200).json({ success: true, ...result });
     } catch (error) {
       next(error);
@@ -213,11 +122,7 @@ export class ChatController {
 
   listBlocks = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
       const blocks = await this.chatService.listBlockedUsers(userId);
       res.status(200).json({ data: blocks });
     } catch (error) {
@@ -227,21 +132,9 @@ export class ChatController {
 
   blockUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const parsed = blockUserSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      await this.chatService.blockUser(userId, parsed.data.blocked_user_id, parsed.data.reason);
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(blockUserSchema, req.body);
+      await this.chatService.blockUser(userId, parsed.blocked_user_id, parsed.reason);
       res.status(201).json({
         success: true,
         message: 'Usuario bloqueado correctamente. Se impidieron nuevos envíos en ambas direcciones.',
@@ -253,21 +146,9 @@ export class ChatController {
 
   unblockUser = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = uuidParamSchema.safeParse(req.params.user_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      await this.chatService.unblockUser(userId, idCheck.data);
+      const userId = getAuthenticatedUserId(req);
+      const targetId = parseOrThrow(uuidParamSchema, req.params.user_id);
+      await this.chatService.unblockUser(userId, targetId);
       res.status(200).json({ success: true, message: 'Usuario desbloqueado.' });
     } catch (error) {
       next(error);
@@ -276,26 +157,14 @@ export class ChatController {
 
   createReport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const parsed = reportChatSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(reportChatSchema, req.body);
       const report = await this.chatService.report({
         reporterId: userId,
-        targetType: parsed.data.target_type,
-        targetId: parsed.data.target_id,
-        reason: parsed.data.reason,
-        details: parsed.data.details,
+        targetType: parsed.target_type,
+        targetId: parsed.target_id,
+        reason: parsed.reason,
+        details: parsed.details,
       });
       res.status(201).json({
         success: true,
@@ -309,13 +178,8 @@ export class ChatController {
 
   searchUsers = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const q = typeof req.query.q === 'string' ? req.query.q : '';
-      const users = await this.chatService.searchUsers(userId, q);
+      const userId = getAuthenticatedUserId(req);
+      const users = await this.chatService.searchUsers(userId, parseOptionalString(req.query.q) ?? '');
       res.status(200).json({ data: users });
     } catch (error) {
       next(error);

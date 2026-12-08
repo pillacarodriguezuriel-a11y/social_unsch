@@ -1,6 +1,7 @@
 import express, { Router } from 'express';
 import { requireAuth, requireTermsAccepted } from '../../middlewares/auth.middleware';
 import { createRateLimitMiddleware } from '../../middlewares/rate-limit.middleware';
+import { rateLimitKeyByUser } from '../../shared/utils/query';
 import { StorageProvider } from '../../shared/storage/storage.provider';
 import { MediaController } from './media.controller';
 import { MediaRepository } from './media.repository';
@@ -18,10 +19,11 @@ export function createMediaRouter(options: MediaRouterOptions = {}): Router {
   const rateLimitEnabled = options.rateLimitEnabled ?? true;
 
   const uploadRateLimit = createRateLimitMiddleware({
+    name: 'media_upload',
     enabled: rateLimitEnabled,
     windowMs: 5 * 60_000,
-    maxRequests: 30,
-    keyGenerator: (req) => `media-up:${req.user?.user_id ?? req.ip}`,
+    max: 30,
+    keyGenerator: rateLimitKeyByUser('media-up'),
     message: 'Demasiadas subidas de archivos en poco tiempo. Espera unos minutos.',
   });
 

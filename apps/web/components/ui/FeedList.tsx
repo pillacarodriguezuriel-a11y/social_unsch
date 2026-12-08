@@ -347,6 +347,8 @@ export function FeedList({
             <div className="flex gap-6 pt-3 border-t border-secondary/10 text-neutral-gray">
               <button
                 type="button"
+                aria-label={post.liked_by_me ? 'Quitar me gusta' : 'Me gusta'}
+                aria-pressed={Boolean(post.liked_by_me)}
                 onClick={() => onLikeToggle(post.id)}
                 className={`flex items-center gap-1.5 text-xs font-bold transition-colors cursor-pointer ${
                   post.liked_by_me ? 'text-primary' : 'hover:text-primary'

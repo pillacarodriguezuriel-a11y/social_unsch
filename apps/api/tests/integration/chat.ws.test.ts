@@ -44,6 +44,7 @@ describe('Chat WebSocket Gateway — Integration', () => {
     const futureExp = Math.floor(Date.now() / 1000) + 3600;
     tokenMap = {
       'token-a': {
+        jti: 'jti-a',
         user_id: userA,
         role: 'student',
         school_id: 1,
@@ -54,6 +55,7 @@ describe('Chat WebSocket Gateway — Integration', () => {
         exp: futureExp,
       },
       'token-b': {
+        jti: 'jti-b',
         user_id: userB,
         role: 'student',
         school_id: 1,
@@ -64,6 +66,7 @@ describe('Chat WebSocket Gateway — Integration', () => {
         exp: futureExp,
       },
       'token-c': {
+        jti: 'jti-c',
         user_id: userC,
         role: 'student',
         school_id: 1,
@@ -74,6 +77,7 @@ describe('Chat WebSocket Gateway — Integration', () => {
         exp: futureExp,
       },
       'token-expired': {
+        jti: 'jti-exp',
         user_id: userA,
         role: 'student',
         school_id: 1,

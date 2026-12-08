@@ -96,3 +96,14 @@ export function requireTermsAccepted(req: Request, _res: Response, next: NextFun
   }
   next();
 }
+
+/**
+ * Extrae el identificador del usuario autenticado después de `requireAuth`.
+ */
+export function getAuthenticatedUserId(req: Request): string {
+  const userId = req.user?.user_id;
+  if (!userId) {
+    throw new AppError('Usuario no autenticado en el contexto.', 401, 'ERR_AUTH_UNAUTHORIZED');
+  }
+  return userId;
+}

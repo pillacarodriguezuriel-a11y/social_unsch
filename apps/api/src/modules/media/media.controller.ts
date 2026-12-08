@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken } from '../../config/jwt';
+import { getAuthenticatedUserId } from '../../middlewares/auth.middleware';
+import { parseOrThrow } from '../../shared/errors/AppError';
 import { MediaService } from './media.service';
 import { mediaIdParamSchema, reserveMediaSchema } from './media.validators';
 
@@ -12,11 +14,7 @@ export class MediaController {
 
   getQuota = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
       const data = await this.mediaService.getQuotaSummary(userId);
       res.status(200).json({ data });
     } catch (error) {
@@ -26,25 +24,13 @@ export class MediaController {
 
   reserve = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const parsed = reserveMediaSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(reserveMediaSchema, req.body);
       const data = await this.mediaService.reserveUpload({
         ownerId: userId,
-        purpose: parsed.data.purpose,
-        originalFilename: parsed.data.original_filename,
-        declaredSizeBytes: parsed.data.declared_size_bytes,
+        purpose: parsed.purpose,
+        originalFilename: parsed.original_filename,
+        declaredSizeBytes: parsed.declared_size_bytes,
       });
       res.status(201).json({ success: true, data });
     } catch (error) {
@@ -54,26 +40,10 @@ export class MediaController {
 
   uploadContent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = mediaIdParamSchema.safeParse(req.params.media_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
+      const userId = getAuthenticatedUserId(req);
+      const mediaId = parseOrThrow(mediaIdParamSchema, req.params.media_id);
       const buffer = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      const data = await this.mediaService.uploadAndFinalize({
-        mediaId: idCheck.data,
-        ownerId: userId,
-        buffer,
-      });
+      const data = await this.mediaService.uploadAndFinalize({ mediaId, ownerId: userId, buffer });
       res.status(200).json({ success: true, data });
     } catch (error) {
       next(error);
@@ -82,16 +52,8 @@ export class MediaController {
 
   getUrl = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const idCheck = mediaIdParamSchema.safeParse(req.params.media_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const data = await this.mediaService.resolveSignedUrlById(idCheck.data);
+      const mediaId = parseOrThrow(mediaIdParamSchema, req.params.media_id);
+      const data = await this.mediaService.resolveSignedUrlById(mediaId);
       res.status(200).json({ data });
     } catch (error) {
       next(error);
@@ -100,16 +62,7 @@ export class MediaController {
 
   getContent = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const idCheck = mediaIdParamSchema.safeParse(req.params.media_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
+      const mediaId = parseOrThrow(mediaIdParamSchema, req.params.media_id);
       let authenticatedUserId: string | undefined;
       const authHeader = req.headers.authorization;
       if (typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
@@ -124,11 +77,7 @@ export class MediaController {
       }
 
       const sig = typeof req.query.sig === 'string' ? req.query.sig : undefined;
-      const content = await this.mediaService.readContent({
-        mediaId: idCheck.data,
-        authenticatedUserId,
-        sig,
-      });
+      const content = await this.mediaService.readContent({ mediaId, authenticatedUserId, sig });
 
       res.setHeader('Content-Type', content.mimeType);
       res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -145,21 +94,9 @@ export class MediaController {
 
   deleteMedia = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = mediaIdParamSchema.safeParse(req.params.media_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const result = await this.mediaService.deleteMedia(idCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const mediaId = parseOrThrow(mediaIdParamSchema, req.params.media_id);
+      const result = await this.mediaService.deleteMedia(mediaId, userId);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);

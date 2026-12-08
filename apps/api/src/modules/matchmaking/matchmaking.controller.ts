@@ -1,4 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
+import { getAuthenticatedUserId } from '../../middlewares/auth.middleware';
+import { parseOrThrow } from '../../shared/errors/AppError';
 import { MatchmakingService } from './matchmaking.service';
 import {
   createSkillRequestSchema,
@@ -12,43 +14,22 @@ import {
 const parsePositiveIntQuery = (raw: unknown): number | undefined => {
   if (raw === undefined || raw === null || raw === '') return undefined;
   const trimmed = String(raw).trim();
-  if (!/^[1-9]\d*$/.test(trimmed)) return undefined;
-  return Number(trimmed);
+  return /^[1-9]\d*$/.test(trimmed) ? Number(trimmed) : undefined;
 };
 
 export class MatchmakingController {
   private matchmakingService = new MatchmakingService();
 
-  /**
-   * Endpoint de puntuación de afinidad algorítmica.
-   */
   calculateScore = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const parsed = matchmakingScoreRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const result = await this.matchmakingService.calculateScore(
-        parsed.data.project_id,
-        parsed.data.user_skills
-      );
-
+      const parsed = parseOrThrow(matchmakingScoreRequestSchema, req.body);
+      const result = await this.matchmakingService.calculateScore(parsed.project_id, parsed.user_skills);
       res.status(200).json(result);
     } catch (error) {
       next(error);
     }
   };
 
-  /**
-   * GET /api/v1/matchmaking/skills
-   * Catálogo persistente de habilidades con autocompletado.
-   */
   listSkills = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const q = typeof req.query.q === 'string' ? req.query.q.trim() : undefined;
@@ -60,38 +41,11 @@ export class MatchmakingController {
     }
   };
 
-  /**
-   * POST /api/v1/matchmaking/skills
-   * Agrega una habilidad nueva o devuelve la entrada canónica existente.
-   */
   addSkill = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const parsed = createSkillRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const result = await this.matchmakingService.addSkill(
-        parsed.data.name,
-        parsed.data.category,
-        userId
-      );
-
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(createSkillRequestSchema, req.body);
+      const result = await this.matchmakingService.addSkill(parsed.name, parsed.category, userId);
       res.status(result.created ? 201 : 200).json({
         success: true,
         created: result.created,
@@ -102,59 +56,24 @@ export class MatchmakingController {
     }
   };
 
-  /**
-   * GET /api/v1/matchmaking/profile/me
-   */
   getOwnProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const profile = await this.matchmakingService.getOwnProfile(userId);
+      const profile = await this.matchmakingService.getOwnProfile(getAuthenticatedUserId(req));
       res.status(200).json({ data: profile });
     } catch (error) {
       next(error);
     }
   };
 
-  /**
-   * PUT /api/v1/matchmaking/profile/me
-   */
   upsertOwnProfile = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const parsed = upsertMatchmakingProfileSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(upsertMatchmakingProfileSchema, req.body);
       const profile = await this.matchmakingService.upsertOwnProfile(
         userId,
-        parsed.data,
+        parsed,
         req.user?.school_id ?? null
       );
-
       res.status(200).json({
         success: true,
         message: 'Perfil de Matchmaking guardado correctamente.',
@@ -165,36 +84,15 @@ export class MatchmakingController {
     }
   };
 
-  /**
-   * PATCH /api/v1/matchmaking/profile/me/status
-   */
   updateOwnProfileStatus = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const parsed = updateProfileStatusSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const profile = await this.matchmakingService.updateOwnProfileStatus(userId, parsed.data.status);
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(updateProfileStatusSchema, req.body);
+      const profile = await this.matchmakingService.updateOwnProfileStatus(userId, parsed.status);
       res.status(200).json({
         success: true,
         message:
-          parsed.data.status === 'closed'
+          parsed.status === 'closed'
             ? 'Tu perfil de colaboración fue cerrado y ya no aparece en descubrimiento.'
             : 'Tu perfil de colaboración fue reabierto.',
         data: profile,
@@ -204,22 +102,9 @@ export class MatchmakingController {
     }
   };
 
-  /**
-   * GET /api/v1/matchmaking/profiles
-   * Recupera perfiles descubribles con filtros reales, paginación y afinidad determinista.
-   */
   getDiscoverableProfiles = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
+      const userId = getAuthenticatedUserId(req);
       const facultyId = parsePositiveIntQuery(req.query.faculty_id);
       const schoolId = parsePositiveIntQuery(req.query.school_id);
       const projectType =
@@ -229,14 +114,10 @@ export class MatchmakingController {
       const rawSkills = req.query.skills ?? req.query.skill;
       let skills: string[] | undefined;
       if (typeof rawSkills === 'string' && rawSkills.trim()) {
-        skills = rawSkills
-          .split(',')
-          .map((s) => s.trim())
-          .filter(Boolean);
+        skills = rawSkills.split(',').map((s) => s.trim()).filter(Boolean);
       } else if (Array.isArray(rawSkills)) {
         skills = rawSkills.map((s) => String(s).trim()).filter(Boolean);
       }
-
       const page = parsePositiveIntQuery(req.query.page) ?? 1;
       const limit = parsePositiveIntQuery(req.query.limit) ?? 20;
 
@@ -248,42 +129,20 @@ export class MatchmakingController {
         page,
         limit,
       });
-
       res.status(200).json(result);
     } catch (error) {
       next(error);
     }
   };
 
-  /**
-   * POST /api/v1/matchmaking/interact
-   */
   submitInteraction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const parsed = matchmakingInteractRequestSchema.safeParse(req.body);
-      if (!parsed.success) {
-        res.status(400).json({
-          error: true,
-          message: parsed.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
+      const userId = getAuthenticatedUserId(req);
+      const parsed = parseOrThrow(matchmakingInteractRequestSchema, req.body);
       const result = await this.matchmakingService.submitInteraction(
         userId,
-        parsed.data.receiver_profile_id,
-        parsed.data.action
+        parsed.receiver_profile_id,
+        parsed.action
       );
 
       if (result.status === 'accepted') {
@@ -297,7 +156,7 @@ export class MatchmakingController {
       } else {
         res.status(200).json({
           message:
-            parsed.data.action === 'like'
+            parsed.action === 'like'
               ? 'Solicitud de conexión enviada. Esperando confirmación del receptor.'
               : 'Perfil descartado de la cola de emparejamiento.',
           match: false,
@@ -309,54 +168,20 @@ export class MatchmakingController {
     }
   };
 
-  /**
-   * GET /api/v1/matchmaking/matches
-   */
   listMatches = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const matches = await this.matchmakingService.listUserMatches(userId);
+      const matches = await this.matchmakingService.listUserMatches(getAuthenticatedUserId(req));
       res.status(200).json({ data: matches });
     } catch (error) {
       next(error);
     }
   };
 
-  /**
-   * DELETE /api/v1/matchmaking/matches/:match_id
-   */
   unmatch = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const idCheck = matchIdParamSchema.safeParse(req.params.match_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const result = await this.matchmakingService.closeMatch(idCheck.data, userId, 'unmatched');
+      const userId = getAuthenticatedUserId(req);
+      const matchId = parseOrThrow(matchIdParamSchema, req.params.match_id);
+      const result = await this.matchmakingService.closeMatch(matchId, userId, 'unmatched');
       res.status(200).json({
         success: true,
         message: 'Match retirado correctamente. Se revocó el acceso de Matchmaking.',
@@ -367,32 +192,11 @@ export class MatchmakingController {
     }
   };
 
-  /**
-   * POST /api/v1/matchmaking/matches/:match_id/block
-   */
   blockMatch = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({
-          error: true,
-          message: 'Usuario no autenticado en el contexto.',
-          code: 'ERR_AUTH_UNAUTHORIZED',
-        });
-        return;
-      }
-
-      const idCheck = matchIdParamSchema.safeParse(req.params.match_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-
-      const result = await this.matchmakingService.closeMatch(idCheck.data, userId, 'blocked');
+      const userId = getAuthenticatedUserId(req);
+      const matchId = parseOrThrow(matchIdParamSchema, req.params.match_id);
+      const result = await this.matchmakingService.closeMatch(matchId, userId, 'blocked');
       res.status(200).json({
         success: true,
         message: 'Usuario bloqueado en Matchmaking. No podrán volver a emparejarse ni usar este canal.',

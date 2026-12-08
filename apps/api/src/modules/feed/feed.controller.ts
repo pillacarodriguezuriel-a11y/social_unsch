@@ -1,5 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import type { FeedHttpHandlers } from '@social-unsch/feed-domain';
+import { getAuthenticatedUserId } from '../../middlewares/auth.middleware';
+import { parseOrThrow } from '../../shared/errors/AppError';
 import {
   createCommentSchema,
   createRichPostSchema,
@@ -9,11 +11,6 @@ import {
   updatePostSchema,
 } from './feed.extras';
 
-/**
- * Adaptador Express del dominio Feed en modo local.
- * Conserva la delegación a `@social-unsch/feed-domain` y añade adjuntos,
- * idempotencia, edición/eliminación por propietario, reacciones y comentarios persistentes.
- */
 export class FeedController {
   constructor(
     private readonly handlers: FeedHttpHandlers,
@@ -42,31 +39,15 @@ export class FeedController {
         typeof body.client_request_id === 'string';
 
       if (hasMediaOrIdem && this.extras) {
-        const userId = req.user?.user_id;
-        if (!userId) {
-          res.status(401).json({
-            error: true,
-            message: 'Usuario no autenticado en el contexto.',
-            code: 'ERR_AUTH_UNAUTHORIZED',
-          });
-          return;
-        }
-        const parsed = createRichPostSchema.safeParse(body);
-        if (!parsed.success) {
-          res.status(400).json({
-            error: true,
-            message: parsed.error.issues[0].message,
-            code: 'ERR_VALIDATION_INVALID_FIELDS',
-          });
-          return;
-        }
+        const userId = getAuthenticatedUserId(req);
+        const parsed = parseOrThrow(createRichPostSchema, body);
         const created = await this.extras.createRichPost({
           userId,
-          content: parsed.data.content,
-          facultyId: parsed.data.faculty_id ?? null,
-          schoolId: parsed.data.school_id ?? null,
-          mediaIds: parsed.data.media_ids,
-          clientRequestId: parsed.data.client_request_id,
+          content: parsed.content,
+          facultyId: parsed.faculty_id ?? null,
+          schoolId: parsed.school_id ?? null,
+          mediaIds: parsed.media_ids,
+          clientRequestId: parsed.client_request_id,
         });
         res.status(created.deduplicated ? 200 : 201).json({
           success: true,
@@ -91,30 +72,10 @@ export class FeedController {
 
   updatePost = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = feedPostIdParamSchema.safeParse(req.params.post_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const bodyCheck = updatePostSchema.safeParse(req.body);
-      if (!bodyCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: bodyCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const updated = await this.extras!.updatePost(idCheck.data, userId, bodyCheck.data.content);
+      const userId = getAuthenticatedUserId(req);
+      const postId = parseOrThrow(feedPostIdParamSchema, req.params.post_id);
+      const body = parseOrThrow(updatePostSchema, req.body);
+      const updated = await this.extras!.updatePost(postId, userId, body.content);
       res.status(200).json({ success: true, data: updated });
     } catch (error) {
       next(error);
@@ -123,21 +84,9 @@ export class FeedController {
 
   deletePost = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = feedPostIdParamSchema.safeParse(req.params.post_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const result = await this.extras!.deletePost(idCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const postId = parseOrThrow(feedPostIdParamSchema, req.params.post_id);
+      const result = await this.extras!.deletePost(postId, userId);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -146,21 +95,9 @@ export class FeedController {
 
   toggleReaction = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = feedPostIdParamSchema.safeParse(req.params.post_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const result = await this.extras!.toggleReaction(idCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const postId = parseOrThrow(feedPostIdParamSchema, req.params.post_id);
+      const result = await this.extras!.toggleReaction(postId, userId);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);
@@ -169,19 +106,11 @@ export class FeedController {
 
   listComments = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const idCheck = feedPostIdParamSchema.safeParse(req.params.post_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
+      const postId = parseOrThrow(feedPostIdParamSchema, req.params.post_id);
       const page = req.query.page ? Number(req.query.page) : 1;
       const limit = req.query.limit ? Number(req.query.limit) : 20;
       const comments = await this.extras!.listComments(
-        idCheck.data,
+        postId,
         Number.isFinite(page) ? page : 1,
         Number.isFinite(limit) ? limit : 20
       );
@@ -193,30 +122,10 @@ export class FeedController {
 
   addComment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const idCheck = feedPostIdParamSchema.safeParse(req.params.post_id);
-      if (!idCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: idCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const bodyCheck = createCommentSchema.safeParse(req.body);
-      if (!bodyCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: bodyCheck.error.issues[0].message,
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const comment = await this.extras!.addComment(idCheck.data, userId, bodyCheck.data.content);
+      const userId = getAuthenticatedUserId(req);
+      const postId = parseOrThrow(feedPostIdParamSchema, req.params.post_id);
+      const body = parseOrThrow(createCommentSchema, req.body);
+      const comment = await this.extras!.addComment(postId, userId, body.content);
       res.status(201).json({ success: true, data: comment });
     } catch (error) {
       next(error);
@@ -225,22 +134,10 @@ export class FeedController {
 
   deleteComment = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const userId = req.user?.user_id;
-      if (!userId) {
-        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
-        return;
-      }
-      const postCheck = feedPostIdParamSchema.safeParse(req.params.post_id);
-      const commentCheck = feedCommentIdParamSchema.safeParse(req.params.comment_id);
-      if (!postCheck.success || !commentCheck.success) {
-        res.status(400).json({
-          error: true,
-          message: 'Los identificadores de publicación y comentario deben ser UUID válidos.',
-          code: 'ERR_VALIDATION_INVALID_FIELDS',
-        });
-        return;
-      }
-      const result = await this.extras!.deleteComment(postCheck.data, commentCheck.data, userId);
+      const userId = getAuthenticatedUserId(req);
+      const postId = parseOrThrow(feedPostIdParamSchema, req.params.post_id);
+      const commentId = parseOrThrow(feedCommentIdParamSchema, req.params.comment_id);
+      const result = await this.extras!.deleteComment(postId, commentId, userId);
       res.status(200).json({ success: true, data: result });
     } catch (error) {
       next(error);

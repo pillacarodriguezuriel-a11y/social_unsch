@@ -24,6 +24,7 @@ import {
   carpoolingRouteIdSchema,
   carpoolingConfirmRequestSchema,
 } from '../modules/carpooling/carpooling.validators';
+import { registerExtendedOpenApiPaths } from './openapi.extensions';
 
 extendZodWithOpenApi(z);
 
@@ -849,14 +850,16 @@ export function buildOpenApiDocument() {
     },
   });
 
+  registerExtendedOpenApiPaths(registry, errResp, authResponses);
+
   const generator = new OpenApiGeneratorV3(registry.definitions);
   return generator.generateDocument({
     openapi: '3.0.3',
     info: {
       title: 'SOCIAL-UNSCH API',
-      version: '1.0.0',
+      version: '1.1.0',
       description:
-        'Documentación OpenAPI de la API pública de SOCIAL-UNSCH (release académico gratuito). En producción opera como API modular en Render Free con dominios Radar y Feed alojados internamente (RADAR_MODE=local, FEED_MODE=local).',
+        'Documentación OpenAPI de la API pública de SOCIAL-UNSCH (plataforma funcional en capa gratuita). Incluye Auth RS256, Catálogos, Campus Radar, Feed con adjuntos/reacciones/comentarios, Matchmaking con habilidades reales, Chat privado 1 a 1 (HTTP + WebSocket /ws/chat), Almacenamiento compartido Media, Marketplace, Wiki-Files y Ruta Sancristobalina.',
     },
     servers: [
       { url: 'http://localhost:3000', description: 'Entorno local de desarrollo' },
@@ -869,9 +872,13 @@ export function buildOpenApiDocument() {
       { name: 'Users', description: 'Consentimiento de términos y condiciones' },
       { name: 'Catalogs', description: 'Facultades, escuelas profesionales y pabellones' },
       { name: 'Radar', description: 'Campus Radar (estado en tiempo real y reportes)' },
-      { name: 'Feed', description: 'Tablón académico estudiantil' },
-      { name: 'Matchmaking', description: 'Emparejamiento de equipos académicos' },
-      { name: 'Carpooling', description: 'Movilidad universitaria compartida' },
+      { name: 'Feed', description: 'Tablón académico con imágenes, reacciones y comentarios persistentes' },
+      { name: 'Matchmaking', description: 'Emparejamiento con habilidades reales y reciprocidad concurrente' },
+      { name: 'Chat', description: 'Mensajería privada 1 a 1 con permisos por origen y WebSocket (/ws/chat)' },
+      { name: 'Media', description: 'Almacenamiento compartido (Supabase Storage / memoria en tests) y cuotas' },
+      { name: 'Marketplace', description: 'Compra, venta e intercambio estudiantil dentro del campus' },
+      { name: 'Wiki-Files', description: 'Repositorio académico persistente con créditos transaccionales' },
+      { name: 'Carpooling', description: 'Ruta Sancristobalina (movilidad universitaria compartida)' },
     ],
   });
 }

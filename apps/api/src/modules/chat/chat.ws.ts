@@ -253,14 +253,21 @@ export function attachChatWebSocket(
           reference_id: frame.reference_id,
         });
 
-        if (!convCheck.success || !bodyCheck.success) {
+        if (!convCheck.success) {
           sendJson(ws, {
             type: 'error',
             code: 'ERR_VALIDATION_INVALID_FIELDS',
             client_message_id: frame.client_message_id ?? null,
-            message: !convCheck.success
-              ? convCheck.error.issues[0].message
-              : bodyCheck.error.issues[0].message,
+            message: convCheck.error.issues[0].message,
+          });
+          return;
+        }
+        if (!bodyCheck.success) {
+          sendJson(ws, {
+            type: 'error',
+            code: 'ERR_VALIDATION_INVALID_FIELDS',
+            client_message_id: frame.client_message_id ?? null,
+            message: bodyCheck.error.issues[0].message,
           });
           return;
         }

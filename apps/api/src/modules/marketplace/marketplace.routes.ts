@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireTermsAccepted } from '../../middlewares/auth.middleware';
 import { createRateLimitMiddleware } from '../../middlewares/rate-limit.middleware';
+import { rateLimitKeyByUser } from '../../shared/utils/query';
 import { MarketplaceController } from './marketplace.controller';
 
 export function createMarketplaceRouter(options: { rateLimitEnabled?: boolean } = {}): Router {
@@ -9,10 +10,11 @@ export function createMarketplaceRouter(options: { rateLimitEnabled?: boolean } 
   const rateLimitEnabled = options.rateLimitEnabled ?? true;
 
   const writeLimit = createRateLimitMiddleware({
+    name: 'marketplace_write',
     enabled: rateLimitEnabled,
     windowMs: 10 * 60_000,
-    maxRequests: 25,
-    keyGenerator: (req) => `mp-write:${req.user?.user_id ?? req.ip}`,
+    max: 25,
+    keyGenerator: rateLimitKeyByUser('mp-write'),
     message: 'Demasiadas operaciones en Marketplace en poco tiempo.',
   });
 

@@ -329,7 +329,21 @@ export class WikiService {
   /**
    * Descarga autorizada, transaccional e idempotente (evita doble cobro en reintentos).
    */
-  async downloadFile(fileId: string, downloaderId: string, idempotencyKey?: string) {
+  async downloadFile(
+    fileId: string,
+    downloaderId: string,
+    idempotencyKey?: string
+  ): Promise<{
+    file_id: string;
+    download_url: string;
+    expires_at: string;
+    original_filename: string;
+    mime_type: string;
+    sha256_hash: string | null;
+    credits_charged: number;
+    deduplicated: boolean;
+    credits_balance: number;
+  }> {
     const client = await pool.connect();
     try {
       await client.query('BEGIN');

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { requireAuth, requireTermsAccepted } from '../../middlewares/auth.middleware';
 import { createRateLimitMiddleware } from '../../middlewares/rate-limit.middleware';
+import { rateLimitKeyByUser } from '../../shared/utils/query';
 import { ChatController } from './chat.controller';
 import { ChatService } from './chat.service';
 
@@ -15,26 +16,29 @@ export function createChatRouter(options: ChatRouterOptions = {}): Router {
   const rateLimitEnabled = options.rateLimitEnabled ?? true;
 
   const messageRateLimit = createRateLimitMiddleware({
+    name: 'chat_messages',
     enabled: rateLimitEnabled,
     windowMs: 60_000,
-    maxRequests: 40,
-    keyGenerator: (req) => `chat-msg:${req.user?.user_id ?? req.ip}`,
+    max: 40,
+    keyGenerator: rateLimitKeyByUser('chat-msg'),
     message: 'Demasiados mensajes enviados en poco tiempo. Espera unos segundos.',
   });
 
   const requestRateLimit = createRateLimitMiddleware({
+    name: 'chat_requests',
     enabled: rateLimitEnabled,
     windowMs: 10 * 60_000,
-    maxRequests: 20,
-    keyGenerator: (req) => `chat-req:${req.user?.user_id ?? req.ip}`,
+    max: 20,
+    keyGenerator: rateLimitKeyByUser('chat-req'),
     message: 'Demasiadas solicitudes de conversación en poco tiempo.',
   });
 
   const reportRateLimit = createRateLimitMiddleware({
+    name: 'chat_reports',
     enabled: rateLimitEnabled,
     windowMs: 15 * 60_000,
-    maxRequests: 10,
-    keyGenerator: (req) => `chat-rep:${req.user?.user_id ?? req.ip}`,
+    max: 10,
+    keyGenerator: rateLimitKeyByUser('chat-rep'),
     message: 'Has alcanzado el límite temporal de reportes.',
   });
 
