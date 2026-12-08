@@ -68,8 +68,8 @@ export default function DashboardLayout({ children }: DashboardLayoutProps) {
       {/* Sidebar persistente escritorio */}
       <Sidebar className="hidden md:flex flex-shrink-0 sticky top-0" />
 
-      {/* Área principal */}
-      <div className="flex-1 flex flex-col min-w-0 overflow-y-auto">
+      {/* Área principal (sin overflow-y-auto en el contenedor para permitir columnas sticky respecto al viewport) */}
+      <div className="flex-1 flex flex-col min-w-0">
         <main className="flex-1 py-6 md:py-8 px-4 md:px-8 max-w-6xl mx-auto w-full">
           {children}
         </main>

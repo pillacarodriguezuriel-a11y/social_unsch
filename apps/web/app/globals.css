@@ -25,6 +25,29 @@
 
 html,
 body {
-  height: 100%;
+  min-height: 100%;
   background-color: var(--color-surface);
+}
+
+/* Barra de desplazamiento discreta para el panel lateral fijo de red social */
+.social-sticky-rail {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(166, 102, 92, 0.35) transparent;
+}
+
+.social-sticky-rail::-webkit-scrollbar {
+  width: 6px;
+}
+
+.social-sticky-rail::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.social-sticky-rail::-webkit-scrollbar-thumb {
+  background-color: rgba(166, 102, 92, 0.35);
+  border-radius: 9999px;
+}
+
+.social-sticky-rail::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(92, 0, 0, 0.5);
 }

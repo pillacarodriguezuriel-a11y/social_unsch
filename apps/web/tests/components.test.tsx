@@ -227,6 +227,9 @@ describe('Frontend Component Tests (React Testing Library)', () => {
       // El Feed ya no es Demo UI: cuenta con publicación de imágenes, reacciones y comentarios persistentes
       expect(screen.queryByText('Demo UI')).not.toBeInTheDocument();
       expect(screen.getByText(/Imágenes \(0\/4\)/i)).toBeInTheDocument();
+      // El panel derecho (Campus Radar y Accesos Directos) permanece fijo en escritorio
+      const rightRail = screen.getByRole('complementary', { name: /Campus Radar y Accesos Directos/i });
+      expect(rightRail.className).toContain('lg:sticky');
 
       mockApi.post.mockResolvedValueOnce({
         data: { success: true, data: { liked: true, likes_count: 1 } },
