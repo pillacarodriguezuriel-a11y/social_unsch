@@ -345,6 +345,7 @@ describe('Matchmaking HTTP Routes — Integration', () => {
         .mockResolvedValueOnce({ rows: [{ id: validProfileId, user_id: 'other-user' }] })
         .mockResolvedValueOnce({ rows: [{ id: 'sender-profile' }] })
         .mockResolvedValueOnce({ rows: [{ id: 'reverse-int', status: 'pending' }] }) // reverse found
+        .mockResolvedValueOnce({ rows: [{ chat_channel_id: 'chan-123', status: 'active' }] }) // upsert match
         .mockResolvedValueOnce(undefined) // UPDATE reverse
         .mockResolvedValueOnce(undefined) // INSERT accepted
         .mockResolvedValueOnce(undefined) // UPDATE visibility

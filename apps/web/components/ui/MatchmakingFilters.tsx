@@ -1,97 +1,188 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Search, X, Filter, Sparkles, BookOpen } from 'lucide-react';
-import { FACULTIES, PROJECT_TYPES, SKILL_CATALOG, ALL_SKILL_TAGS } from '../../app/lib/unsch.constants';
+import React, { useState, useEffect } from 'react';
+import { Search, X, Filter, Sparkles } from 'lucide-react';
+import { PROJECT_TYPES } from '../../app/lib/unsch.constants';
+import { useCatalogs } from '../../app/lib/useCatalogs';
+import { api } from '../../app/lib/api';
+
+export interface SkillOption {
+  id: string;
+  display_name: string;
+  normalized_key: string;
+  category: string;
+}
+
+export interface MatchmakingFilterState {
+  facultyId: string;
+  schoolId: string;
+  projectType: string;
+  skills: string[];
+}
 
 interface MatchmakingFiltersProps {
-  onFiltersChange: (filters: { faculty: string; projectType: string; skills: string[] }) => void;
+  onFiltersChange: (filters: MatchmakingFilterState) => void;
 }
 
 export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps) {
-  const [faculty, setFaculty] = useState('');
+  const { catalog, status: catalogStatus } = useCatalogs();
+  const [facultyId, setFacultyId] = useState('');
+  const [schoolId, setSchoolId] = useState('');
   const [projectType, setProjectType] = useState('');
   const [skillInput, setSkillInput] = useState('');
   const [skills, setSkills] = useState<string[]>([]);
+  const [suggestions, setSuggestions] = useState<SkillOption[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get('/matchmaking/skills', {
+          params: { q: skillInput.trim() || undefined, limit: 25 },
+        });
+        if (active) {
+          setSuggestions(res.data?.data || []);
+        }
+      } catch {
+        if (active) setSuggestions([]);
+      }
+    }, 180);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [skillInput]);
+
+  const emitChange = (next: Partial<MatchmakingFilterState>) => {
+    const merged: MatchmakingFilterState = {
+      facultyId: next.facultyId !== undefined ? next.facultyId : facultyId,
+      schoolId: next.schoolId !== undefined ? next.schoolId : schoolId,
+      projectType: next.projectType !== undefined ? next.projectType : projectType,
+      skills: next.skills !== undefined ? next.skills : skills,
+    };
+    onFiltersChange(merged);
+  };
 
   const handleAddSkill = (tag: string) => {
     const cleanedTag = tag.trim();
-    if (cleanedTag && !skills.includes(cleanedTag)) {
-      const updatedSkills = [...skills, cleanedTag];
-      setSkills(updatedSkills);
-      onFiltersChange({ faculty, projectType, skills: updatedSkills });
+    if (!cleanedTag) return;
+    if (!skills.some((s) => s.toLowerCase() === cleanedTag.toLowerCase())) {
+      const updated = [...skills, cleanedTag];
+      setSkills(updated);
+      emitChange({ skills: updated });
     }
     setSkillInput('');
+    setShowSuggestions(false);
   };
 
   const handleRemoveSkill = (tag: string) => {
-    const updatedSkills = skills.filter((s) => s !== tag);
-    setSkills(updatedSkills);
-    onFiltersChange({ faculty, projectType, skills: updatedSkills });
+    const updated = skills.filter((s) => s !== tag);
+    setSkills(updated);
+    emitChange({ skills: updated });
   };
 
-  const handleSelectFacultyChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setFaculty(value);
-    onFiltersChange({ faculty: value, projectType, skills });
-  };
+  const availableSchools = (catalog?.schools || []).filter(
+    (s) => !facultyId || String(s.faculty_id) === facultyId
+  );
 
-  const handleSelectProjectTypeChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
-    const value = e.target.value;
-    setProjectType(value);
-    onFiltersChange({ faculty, projectType: value, skills });
-  };
-
-  // Filtrar sugerencias del catálogo cerrado basadas en lo que escribe el usuario
-  const filteredSuggestions = ALL_SKILL_TAGS.filter(
-    (tag) =>
-      tag.toLowerCase().includes(skillInput.toLowerCase()) &&
-      !skills.includes(tag)
+  const visibleSuggestions = suggestions.filter(
+    (item) => !skills.some((s) => s.toLowerCase() === item.display_name.toLowerCase())
   );
 
   return (
-    <div className="bg-white border border-secondary/15 rounded-2xl p-5 shadow-sm flex flex-col gap-4 select-none">
-      
-      {/* Cabecera del Panel */}
-      <div className="flex items-center gap-2 border-b border-secondary/10 pb-3">
-        <Filter className="w-4.5 h-4.5 text-primary" />
-        <h3 className="text-sm font-extrabold text-primary">Filtros de Emparejamiento</h3>
+    <div className="bg-white border border-secondary/15 rounded-2xl p-5 shadow-sm flex flex-col gap-4">
+      <div className="flex items-center justify-between border-b border-secondary/10 pb-3">
+        <div className="flex items-center gap-2">
+          <Filter className="w-4 h-4 text-primary" />
+          <h3 className="text-sm font-extrabold text-primary">Filtros de Emparejamiento</h3>
+        </div>
+        {(facultyId || schoolId || projectType || skills.length > 0) && (
+          <button
+            type="button"
+            onClick={() => {
+              setFacultyId('');
+              setSchoolId('');
+              setProjectType('');
+              setSkills([]);
+              emitChange({ facultyId: '', schoolId: '', projectType: '', skills: [] });
+            }}
+            className="text-xs font-bold text-secondary hover:text-primary cursor-pointer"
+          >
+            Limpiar filtros
+          </button>
+        )}
       </div>
 
-      {/* Grid de Selects y Búsqueda */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        
-        {/* Selector de Facultad */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Facultad real */}
         <div className="flex flex-col gap-1.5 text-left">
-          <label className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
-            Facultad Académica
+          <label htmlFor="mm-filter-faculty" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
+            Facultad
           </label>
           <select
-            value={faculty}
-            onChange={handleSelectFacultyChange}
-            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3.5 py-2.5 rounded-xl outline-none focus:border-primary cursor-pointer transition-colors"
+            id="mm-filter-faculty"
+            value={facultyId}
+            disabled={catalogStatus !== 'ready'}
+            onChange={(e) => {
+              const val = e.target.value;
+              setFacultyId(val);
+              setSchoolId('');
+              emitChange({ facultyId: val, schoolId: '' });
+            }}
+            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
           >
-            <option value="">Todas las Facultades</option>
-            {FACULTIES.map((f) => (
+            <option value="">Todas las facultades</option>
+            {(catalog?.faculties || []).map((f) => (
               <option key={f.id} value={String(f.id)}>
-                {f.name} ({f.abbreviation})
+                {f.name}
               </option>
             ))}
           </select>
         </div>
 
-        {/* Selector de Tipo de Proyecto */}
+        {/* Escuela profesional real */}
         <div className="flex flex-col gap-1.5 text-left">
-          <label className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
+          <label htmlFor="mm-filter-school" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
+            Escuela Profesional
+          </label>
+          <select
+            id="mm-filter-school"
+            value={schoolId}
+            disabled={catalogStatus !== 'ready'}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSchoolId(val);
+              emitChange({ schoolId: val });
+            }}
+            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
+          >
+            <option value="">Todas las escuelas</option>
+            {availableSchools.map((s) => (
+              <option key={s.id} value={String(s.id)}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        {/* Tipo de proyecto */}
+        <div className="flex flex-col gap-1.5 text-left">
+          <label htmlFor="mm-filter-type" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
             Tipo de Proyecto
           </label>
           <select
+            id="mm-filter-type"
             value={projectType}
-            onChange={handleSelectProjectTypeChange}
-            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3.5 py-2.5 rounded-xl outline-none focus:border-primary cursor-pointer transition-colors"
+            onChange={(e) => {
+              const val = e.target.value;
+              setProjectType(val);
+              emitChange({ projectType: val });
+            }}
+            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
           >
-            <option value="">Todos los Proyectos</option>
+            <option value="">Todos los proyectos</option>
             {PROJECT_TYPES.map((pt) => (
               <option key={pt.value} value={pt.value}>
                 {pt.label}
@@ -100,13 +191,14 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
           </select>
         </div>
 
-        {/* Input de Habilidades */}
+        {/* Autocompletado de habilidades persistentes */}
         <div className="flex flex-col gap-1.5 text-left relative">
-          <label className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
-            Buscar Habilidades (Catálogo Cerrado)
+          <label htmlFor="mm-filter-skills" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
+            Habilidades (Catálogo Real)
           </label>
           <div className="relative">
             <input
+              id="mm-filter-skills"
               type="text"
               value={skillInput}
               onChange={(e) => {
@@ -114,36 +206,40 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
                 setShowSuggestions(true);
               }}
               onFocus={() => setShowSuggestions(true)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddSkill(skillInput);
+                }
+              }}
               placeholder="Ej. Python, Normas APA..."
-              className="w-full text-xs font-medium text-primary bg-surface/50 border border-secondary/15 pl-3.5 pr-10 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all"
+              className="w-full text-xs font-medium text-primary bg-surface/50 border border-secondary/15 pl-3.5 pr-9 py-2.5 rounded-xl outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary"
             />
             {skillInput ? (
               <button
                 type="button"
+                aria-label="Agregar habilidad al filtro"
                 onClick={() => handleAddSkill(skillInput)}
-                className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 text-neutral-gray hover:text-primary transition-colors cursor-pointer outline-none"
+                className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-neutral-gray hover:text-primary cursor-pointer"
               >
-                <Search className="w-4.5 h-4.5" />
+                <Search className="w-4 h-4" />
               </button>
             ) : (
               <Sparkles className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-gray/40 pointer-events-none" />
             )}
           </div>
 
-          {/* Menú desplegable de sugerencias de autocompletado */}
-          {showSuggestions && skillInput && filteredSuggestions.length > 0 && (
+          {showSuggestions && visibleSuggestions.length > 0 && (
             <div className="absolute top-[100%] left-0 w-full bg-white border border-secondary/15 rounded-xl mt-1 shadow-lg max-h-48 overflow-y-auto z-50">
-              {filteredSuggestions.map((tag) => (
+              {visibleSuggestions.slice(0, 12).map((item) => (
                 <button
-                  key={tag}
+                  key={item.id}
                   type="button"
-                  onClick={() => {
-                    handleAddSkill(tag);
-                    setShowSuggestions(false);
-                  }}
-                  className="w-full px-3 py-2 text-left text-xs font-semibold text-primary hover:bg-primary/5 transition-colors"
+                  onClick={() => handleAddSkill(item.display_name)}
+                  className="w-full px-3 py-2 text-left text-xs font-semibold text-primary hover:bg-primary/5 flex items-center justify-between cursor-pointer"
                 >
-                  {tag}
+                  <span>{item.display_name}</span>
+                  <span className="text-[10px] text-neutral-gray">{item.category}</span>
                 </button>
               ))}
             </div>
@@ -151,53 +247,19 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
         </div>
       </div>
 
-      {/* Sugerencias rápidas del catálogo (agrupadas por categoría) */}
-      <div className="flex flex-col gap-2 pt-2 border-t border-secondary/5 text-left">
-        <span className="text-[10px] font-bold text-neutral-gray uppercase tracking-wider flex items-center gap-1">
-          <BookOpen className="w-3.5 h-3.5" />
-          Sugerencias del catálogo cerrado (haz click para agregar)
-        </span>
-        <div className="flex flex-col gap-3 max-h-40 overflow-y-auto pr-1 animate-in fade-in duration-200">
-          {SKILL_CATALOG.map((cat) => (
-            <div key={cat.area} className="flex flex-col gap-1">
-              <span className="text-[9px] font-black text-secondary uppercase tracking-widest">{cat.area}</span>
-              <div className="flex flex-wrap gap-1.5">
-                {cat.tags.map((tag) => {
-                  const isSelected = skills.includes(tag);
-                  return (
-                    <button
-                      key={tag}
-                      type="button"
-                      disabled={isSelected}
-                      onClick={() => handleAddSkill(tag)}
-                      className={`text-[9px] font-bold px-2 py-0.5 border rounded-lg transition-all ${
-                        isSelected
-                          ? 'bg-neutral-gray/10 text-neutral-gray/40 border-neutral-gray/5 cursor-not-allowed'
-                          : 'bg-surface border-secondary/10 text-neutral-gray hover:text-primary hover:border-primary/50'
-                      }`}
-                    >
-                      {tag}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Tags de habilidades seleccionadas */}
       {skills.length > 0 && (
-        <div className="flex flex-wrap gap-2 pt-2 border-t border-secondary/5 text-left">
+        <div className="flex flex-wrap gap-2 pt-2 border-t border-secondary/10">
           {skills.map((tag) => (
             <span
               key={tag}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold bg-secondary/10 text-secondary border border-secondary/25"
+              className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-bold bg-secondary/10 text-secondary border border-secondary/25"
             >
               {tag}
               <button
+                type="button"
+                aria-label={`Quitar filtro ${tag}`}
                 onClick={() => handleRemoveSkill(tag)}
-                className="hover:text-primary transition-colors cursor-pointer focus:outline-none outline-none"
+                className="hover:text-primary cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>

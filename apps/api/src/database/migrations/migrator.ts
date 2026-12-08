@@ -241,6 +241,19 @@ export async function validateMigrationStructure(
       throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta el tipo ENUM 'campus_alert_type'.`);
     }
   }
+
+  if (version === '006') {
+    const requiredTables = ['skills', 'matchmaking_matches'];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
 }
 
 /**
