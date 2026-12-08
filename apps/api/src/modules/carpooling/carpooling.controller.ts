@@ -3,12 +3,9 @@ import { CarpoolingService } from './carpooling.service';
 import {
   carpoolingConfirmRequestSchema,
   carpoolingRouteIdSchema,
+  createCarpoolingTripSchema,
 } from './carpooling.validators';
 
-/**
- * Función auxiliar para sanitizar strings contra ataques XSS.
- * Convierte caracteres especiales de HTML a sus equivalentes seguros.
- */
 function escapeXSS(value: string): string {
   if (!value || typeof value !== 'string') return '';
   return value.replace(/[&<>"']/g, (match) => {
@@ -26,30 +23,96 @@ function escapeXSS(value: string): string {
 export class CarpoolingController {
   private carpoolingService = new CarpoolingService();
 
-  /**
-   * GET /api/v1/carpooling
-   * Recupera las rutas activas aplicando filtros y sanitización XSS.
-   */
   getRoutes = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const originDistrictQuery = req.query.origin_district 
-        ? escapeXSS(String(req.query.origin_district)) 
+      const originDistrictQuery = req.query.origin_district
+        ? escapeXSS(String(req.query.origin_district))
+        : undefined;
+      const destinationQuery = req.query.destination
+        ? String(req.query.destination).trim()
         : undefined;
 
-      const routes = await this.carpoolingService.getActiveRoutes(originDistrictQuery);
-      
-      res.status(200).json({
-        data: routes,
-      });
+      const routes = await this.carpoolingService.getActiveRoutes(originDistrictQuery, destinationQuery);
+      res.status(200).json({ data: routes });
     } catch (error) {
       next(error);
     }
   };
 
-  /**
-   * POST /api/v1/carpooling/:route_id/request
-   * Registra una solicitud de reserva para un asiento.
-   */
+  createTrip = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const driverId = req.user?.user_id;
+      if (!driverId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const parsed = createCarpoolingTripSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          error: true,
+          message: parsed.error.issues[0].message,
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+      const trip = await this.carpoolingService.createTrip(driverId, parsed.data);
+      res.status(201).json({ success: true, message: 'Viaje publicado correctamente.', data: trip });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getMyTrips = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const driverId = req.user?.user_id;
+      if (!driverId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const data = await this.carpoolingService.getDriverTrips(driverId);
+      res.status(200).json({ data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getMyBookings = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const passengerId = req.user?.user_id;
+      if (!passengerId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const data = await this.carpoolingService.getPassengerBookings(passengerId);
+      res.status(200).json({ data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  getTripDetail = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const userId = req.user?.user_id;
+      if (!userId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
+      if (!routeValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador de ruta debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+      const detail = await this.carpoolingService.getTripDetail(routeValidation.data, userId);
+      res.status(200).json({ data: detail });
+    } catch (error) {
+      next(error);
+    }
+  };
+
   requestSeat = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const rawRouteId = req.params.route_id;
@@ -65,7 +128,6 @@ export class CarpoolingController {
 
       const routeId = escapeXSS(routeValidation.data);
       const passengerId = req.user?.user_id;
-
       if (!passengerId) {
         res.status(401).json({
           error: true,
@@ -87,10 +149,6 @@ export class CarpoolingController {
     }
   };
 
-  /**
-   * PATCH /api/v1/carpooling/:route_id/confirm
-   * Aprueba la reserva desvelando los datos de contacto a ambas partes.
-   */
   confirmSeat = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
     try {
       const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
@@ -143,6 +201,103 @@ export class CarpoolingController {
         message: 'Solicitud de asiento confirmada exitosamente. Se ha establecido la conexión.',
         data: connectionDetails,
       });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  rejectSeat = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
+      const passengerValidation = carpoolingConfirmRequestSchema.safeParse({ passenger_id: req.body?.passenger_id });
+      const driverId = req.user?.user_id;
+      if (!driverId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      if (!routeValidation.success || !passengerValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'route_id y passenger_id deben ser UUID válidos.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+      const data = await this.carpoolingService.rejectSeat(
+        routeValidation.data,
+        driverId,
+        passengerValidation.data.passenger_id
+      );
+      res.status(200).json({ success: true, message: 'Solicitud rechazada.', data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  cancelBooking = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const passengerId = req.user?.user_id;
+      if (!passengerId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
+      if (!routeValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador de ruta debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+      const data = await this.carpoolingService.cancelPassengerBooking(routeValidation.data, passengerId);
+      res.status(200).json({ success: true, message: 'Reserva cancelada correctamente.', data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  cancelTrip = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const driverId = req.user?.user_id;
+      if (!driverId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
+      if (!routeValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador de ruta debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+      const data = await this.carpoolingService.updateTripStatus(routeValidation.data, driverId, 'cancelled');
+      res.status(200).json({ success: true, message: 'Viaje cancelado correctamente.', data });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  completeTrip = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const driverId = req.user?.user_id;
+      if (!driverId) {
+        res.status(401).json({ error: true, message: 'No autenticado.', code: 'ERR_AUTH_UNAUTHORIZED' });
+        return;
+      }
+      const routeValidation = carpoolingRouteIdSchema.safeParse(req.params.route_id);
+      if (!routeValidation.success) {
+        res.status(400).json({
+          error: true,
+          message: 'El identificador de ruta debe ser un UUID válido.',
+          code: 'ERR_VALIDATION_INVALID_FIELDS',
+        });
+        return;
+      }
+      const data = await this.carpoolingService.updateTripStatus(routeValidation.data, driverId, 'completed');
+      res.status(200).json({ success: true, message: 'Viaje marcado como completado.', data });
     } catch (error) {
       next(error);
     }

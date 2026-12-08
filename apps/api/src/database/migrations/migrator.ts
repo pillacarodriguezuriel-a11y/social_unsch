@@ -300,6 +300,16 @@ export async function validateMigrationStructure(
       }
     }
   }
+
+  if (version === '010') {
+    const colsRes = await client.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'carpooling_routes'"
+    );
+    const cols = new Set(colsRes.rows.map((r) => r.column_name));
+    if (!cols.has('status') || !cols.has('total_seats')) {
+      throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Faltan columnas en 'carpooling_routes'.`);
+    }
+  }
 }
 
 /**

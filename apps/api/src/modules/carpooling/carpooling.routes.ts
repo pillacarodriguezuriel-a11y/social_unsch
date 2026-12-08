@@ -6,11 +6,17 @@ const router = Router();
 const controller = new CarpoolingController();
 
 router.get('/', requireAuth, requireTermsAccepted, controller.getRoutes);
+router.post('/', requireAuth, requireTermsAccepted, controller.createTrip);
+router.get('/my/trips', requireAuth, requireTermsAccepted, controller.getMyTrips);
+router.get('/my/bookings', requireAuth, requireTermsAccepted, controller.getMyBookings);
+router.get('/:route_id', requireAuth, requireTermsAccepted, controller.getTripDetail);
 
-// 2. Solicitar un asiento en un viaje (UNSCH-502)
+// Solicitud y gestión de reservas/viajes (UNSCH-502)
 router.post('/:route_id/request', requireAuth, requireTermsAccepted, controller.requestSeat);
-
-// 3. Confirmar la solicitud de asiento por parte del conductor (UNSCH-502)
 router.patch('/:route_id/confirm', requireAuth, requireTermsAccepted, controller.confirmSeat);
+router.patch('/:route_id/reject', requireAuth, requireTermsAccepted, controller.rejectSeat);
+router.patch('/:route_id/cancel-booking', requireAuth, requireTermsAccepted, controller.cancelBooking);
+router.patch('/:route_id/cancel', requireAuth, requireTermsAccepted, controller.cancelTrip);
+router.patch('/:route_id/complete', requireAuth, requireTermsAccepted, controller.completeTrip);
 
 export default router;
