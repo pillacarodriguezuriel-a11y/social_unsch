@@ -155,13 +155,17 @@ export class FeedExtrasService {
     }
 
     return posts.map((post) => {
+      const attachments = attachmentsMap.get(post.id);
       const react = reactionsMap.get(post.id);
+      const commentsCount = commentsMap.get(post.id);
+      if (!attachments && !react && !commentsCount) {
+        return post;
+      }
       return {
         ...post,
-        attachments: attachmentsMap.get(post.id) ?? [],
-        likes_count: react?.count ?? 0,
-        liked_by_me: react?.liked ?? false,
-        comments_count: commentsMap.get(post.id) ?? 0,
+        ...(attachments ? { attachments } : {}),
+        ...(react ? { likes_count: react.count, liked_by_me: react.liked } : {}),
+        ...(commentsCount ? { comments_count: commentsCount } : {}),
       };
     });
   }
