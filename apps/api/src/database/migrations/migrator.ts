@@ -287,6 +287,19 @@ export async function validateMigrationStructure(
       }
     }
   }
+
+  if (version === '009') {
+    const requiredTables = ['marketplace_items', 'academic_file_votes'];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
 }
 
 /**

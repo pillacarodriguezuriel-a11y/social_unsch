@@ -9,6 +9,8 @@ import carpoolingRoutes from './modules/carpooling/carpooling.routes';
 import catalogsRoutes from './modules/catalogs/catalogs.routes';
 import { createChatRouter } from './modules/chat/chat.routes';
 import { createMediaRouter } from './modules/media/media.routes';
+import { createMarketplaceRouter } from './modules/marketplace/marketplace.routes';
+import { createWikiRouter } from './modules/wiki/wiki.routes';
 import { StorageProvider } from './shared/storage/storage.provider';
 import { RadarModule } from './modules/radar/radar.module';
 import { createHealthRouter, DependencyCheck } from './health/health.routes';
@@ -117,6 +119,8 @@ export function createApp(deps: AppDependencies): Application {
   app.use('/api/v1/catalogs', catalogsRoutes);
   app.use('/api/v1/chat', createChatRouter({ rateLimitEnabled }));
   app.use('/api/v1/media', createMediaRouter({ rateLimitEnabled, storage: deps.storageProvider }));
+  app.use('/api/v1/marketplace', createMarketplaceRouter({ rateLimitEnabled }));
+  app.use('/api/v1/wiki', createWikiRouter({ rateLimitEnabled }));
 
   // Middleware centralizado de manejo de errores (debe registrarse al final)
   app.use(errorMiddleware);
