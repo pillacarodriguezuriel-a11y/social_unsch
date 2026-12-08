@@ -317,6 +317,7 @@ describe('MatchmakingService', () => {
         .mockResolvedValueOnce({ rows: [{ id: receiverProfileId, user_id: 'other-user' }] }) // profile
         .mockResolvedValueOnce({ rows: [{ id: 'sender-profile-uuid' }] }) // sender profile
         .mockResolvedValueOnce({ rows: [{ id: 'reverse-interaction-uuid', status: 'pending' }] }) // reverse found
+        .mockResolvedValueOnce({ rows: [{ chat_channel_id: 'match-channel-uuid', status: 'active' }] }) // upsert matchmaking_matches
         .mockResolvedValueOnce(undefined) // UPDATE reverse → accepted
         .mockResolvedValueOnce(undefined) // INSERT sender → accepted
         .mockResolvedValueOnce(undefined) // UPDATE visibility
@@ -324,8 +325,26 @@ describe('MatchmakingService', () => {
 
       const result = await service.submitInteraction(senderId, receiverProfileId, 'like');
       expect(result.status).toBe('accepted');
-      expect(result.chatChannelId).toBeDefined();
+      expect(result.chatChannelId).toBe('match-channel-uuid');
       expect(typeof result.chatChannelId).toBe('string');
+    });
+
+    it('should throw 403 ERR_MATCHMAKING_BLOCKED when pair is blocked in matchmaking_matches', async () => {
+      const client = buildMockClient();
+      (pool.connect as jest.Mock).mockResolvedValueOnce(client);
+
+      client.query
+        .mockResolvedValueOnce(undefined) // BEGIN
+        .mockResolvedValueOnce({ rows: [{ id: receiverProfileId, user_id: 'other-user' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 'sender-profile-uuid' }] })
+        .mockResolvedValueOnce({ rows: [{ id: 'reverse-interaction-uuid', status: 'pending' }] })
+        .mockResolvedValueOnce({ rows: [{ chat_channel_id: 'c1', status: 'blocked' }] })
+        .mockResolvedValueOnce(undefined); // ROLLBACK
+
+      await expect(service.submitInteraction(senderId, receiverProfileId, 'like')).rejects.toMatchObject({
+        statusCode: 403,
+        errorCode: 'ERR_MATCHMAKING_BLOCKED',
+      });
     });
 
     it('should return status=rejected when action is dislike (no reverse interaction)', async () => {

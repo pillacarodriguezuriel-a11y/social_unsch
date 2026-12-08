@@ -241,6 +241,75 @@ export async function validateMigrationStructure(
       throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta el tipo ENUM 'campus_alert_type'.`);
     }
   }
+
+  if (version === '006') {
+    const requiredTables = ['skills', 'matchmaking_matches'];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
+
+  if (version === '007') {
+    const requiredTables = [
+      'user_blocks',
+      'content_reports',
+      'conversations',
+      'conversation_participants',
+      'conversation_contexts',
+      'chat_messages',
+    ];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
+
+  if (version === '008') {
+    const requiredTables = ['media_objects', 'media_references', 'feed_post_reactions', 'feed_post_comments'];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
+
+  if (version === '009') {
+    const requiredTables = ['marketplace_items', 'academic_file_votes'];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
+
+  if (version === '010') {
+    const colsRes = await client.query<{ column_name: string }>(
+      "SELECT column_name FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'carpooling_routes'"
+    );
+    const cols = new Set(colsRes.rows.map((r) => r.column_name));
+    if (!cols.has('status') || !cols.has('total_seats')) {
+      throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Faltan columnas en 'carpooling_routes'.`);
+    }
+  }
 }
 
 /**

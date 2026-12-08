@@ -6,6 +6,7 @@ import { createLocalRadarModule, RadarModule } from './modules/radar/radar.modul
 import { createRadarProxyModule } from './modules/radar/radar.proxy';
 import { createFeedRouter } from './modules/feed/feed.module';
 import { createFeedProxyModule } from './modules/feed/feed.proxy';
+import { createStorageProviderFromEnv } from './shared/storage/storage.provider';
 
 export interface AppResources {
   deps: AppDependencies;
@@ -52,11 +53,14 @@ export function createAppResources(config: ServerConfig): AppResources {
     feedRouter = createFeedRouter({ pool: pool as any });
   }
 
+  const storageProvider = createStorageProviderFromEnv(process.env);
+
   let closed: Promise<void> | null = null;
   return {
     deps: {
       radar,
       feedRouter,
+      storageProvider,
       allowedOrigins: config.allowedOrigins,
       trustProxy: config.trustProxy,
       rateLimitEnabled: config.rateLimitEnabled,

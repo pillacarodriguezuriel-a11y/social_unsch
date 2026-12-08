@@ -26,6 +26,7 @@ jest.mock('../app/lib/api', () => ({
     get: jest.fn(),
     post: jest.fn(),
     patch: jest.fn(),
+    delete: jest.fn(),
   },
 }));
 
@@ -223,7 +224,17 @@ describe('Frontend Component Tests (React Testing Library)', () => {
       expect(
         await screen.findByText('Seminario abierto de Ingeniería de Software')
       ).toBeInTheDocument();
-      expect(screen.getByText('Demo UI')).toBeInTheDocument();
+      // El Feed ya no es Demo UI: cuenta con publicación de imágenes, reacciones y comentarios persistentes
+      expect(screen.queryByText('Demo UI')).not.toBeInTheDocument();
+      expect(screen.getByText(/Imágenes \(0\/4\)/i)).toBeInTheDocument();
+
+      mockApi.post.mockResolvedValueOnce({
+        data: { success: true, data: { liked: true, likes_count: 1 } },
+      });
+      fireEvent.click(screen.getByRole('button', { name: /Me gusta/i }));
+      await waitFor(() => {
+        expect(mockApi.post).toHaveBeenCalledWith('/feed/post-1/reactions');
+      });
     });
   });
 

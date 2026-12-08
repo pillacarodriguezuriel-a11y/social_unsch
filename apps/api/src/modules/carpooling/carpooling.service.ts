@@ -1,44 +1,136 @@
-import { CarpoolingRepository, RouteDetail, ContactInfo } from './carpooling.repository';
+import { CarpoolingRepository, RouteDetail } from './carpooling.repository';
 import { AppError } from '../../shared/errors/AppError';
+
+const MAX_ADVANCE_DAYS = 30;
 
 export class CarpoolingService {
   private carpoolingRepository = new CarpoolingRepository();
 
-  /**
-   * Obtiene las rutas activas para mostrar en el feed público de carpooling.
-   */
-  async getActiveRoutes(originDistrict?: string): Promise<RouteDetail[]> {
-    return this.carpoolingRepository.findActiveRoutes(originDistrict);
+  async getActiveRoutes(originDistrict?: string, destination?: string): Promise<RouteDetail[]> {
+    return this.carpoolingRepository.findActiveRoutes(originDistrict, destination);
   }
 
-  /**
-   * Registra una solicitud de asiento, comprobando validez y minimizando datos visibles en el retorno.
-   *
-   * POLÍTICA DE ATOMICIDAD Y CONCURRENCIA:
-   * - Se realiza validación previa en lectura para descarte rápido sin bloquear.
-   * - La persistencia y lectura de metadata se confirman bajo la misma transacción PostgreSQL en una única sesión.
-   * - Toda falla antes del COMMIT revierte la transacción automáticamente (no depende de eliminación compensatoria).
-   * - Las carreras concurrentes están protegidas por el índice único parcial 'uq_active_carpooling_request'.
-   * - Las violaciones de unicidad se capturan y traducen a ERR_CARPOOLING_DUPLICATE_REQUEST (HTTP 400).
-   *
-   * POLÍTICA DE CICLO ACADÉMICO:
-   * - Campo canónico: users.current_academic_cycle.
-   * - Campo secundario: users.academic_cycle.
-   * - Si ambos difieren, se prioriza current_academic_cycle sin sobreescribir datos en BD.
-   * - Si ambos son desconocidos, cycle es null (nunca se inventa el ciclo 1).
-   */
+  async createTrip(
+    driverId: string,
+    input: {
+      origin_district: string;
+      destination: string;
+      destination_pavilion_code?: string | null;
+      departure_time: string;
+      available_seats: number;
+      price_soles: number;
+      driver_alias: string;
+      notes?: string;
+    }
+  ) {
+    const depDate = new Date(input.departure_time);
+    if (Number.isNaN(depDate.getTime())) {
+      throw new AppError(
+        'La fecha y hora de salida no es válida.',
+        400,
+        'ERR_VALIDATION_INVALID_FIELDS'
+      );
+    }
+
+    const nowMs = Date.now();
+    if (depDate.getTime() <= nowMs) {
+      throw new AppError(
+        'La fecha y hora de salida debe estar en el futuro.',
+        400,
+        'ERR_CARPOOLING_PAST_DEPARTURE'
+      );
+    }
+
+    if (depDate.getTime() > nowMs + MAX_ADVANCE_DAYS * 24 * 60 * 60 * 1000) {
+      throw new AppError(
+        `Solo puedes publicar viajes con hasta ${MAX_ADVANCE_DAYS} días de anticipación.`,
+        400,
+        'ERR_VALIDATION_INVALID_FIELDS'
+      );
+    }
+
+    const created = await this.carpoolingRepository.createRoute({
+      driverId,
+      originDistrict: input.origin_district,
+      destination: input.destination,
+      destinationPavilionCode: input.destination_pavilion_code ?? null,
+      departureTimeIso: depDate.toISOString(),
+      availableSeats: input.available_seats,
+      priceSoles: Number(input.price_soles.toFixed(2)),
+      driverAlias: input.driver_alias,
+      notes: input.notes ?? null,
+    });
+
+    return {
+      ...created,
+      route_id: created.id,
+      price_soles: Number(created.price_soles),
+    };
+  }
+
+  async getTripDetail(routeId: string, viewerUserId: string) {
+    const route = await this.carpoolingRepository.findRouteById(routeId);
+    if (!route) {
+      throw new AppError('Ruta académica no encontrada.', 404, 'ERR_CARPOOLING_ROUTE_NOT_FOUND');
+    }
+    const myRequest =
+      route.driver_id === viewerUserId
+        ? null
+        : await this.carpoolingRepository.findRequest(routeId, viewerUserId);
+
+    return {
+      route_id: route.id,
+      driver_id: route.driver_id,
+      is_driver: route.driver_id === viewerUserId,
+      origin_district: route.origin_district,
+      destination: route.destination,
+      departure_time: route.departure_time,
+      available_seats: route.available_seats,
+      total_seats: route.total_seats ?? route.available_seats,
+      price_soles: Number(route.price_soles),
+      driver_alias: route.driver_alias,
+      status: route.status ?? 'active',
+      notes: route.notes ?? null,
+      my_request: myRequest
+        ? { id: myRequest.id, status: myRequest.status, created_at: myRequest.created_at }
+        : null,
+    };
+  }
+
+  async getDriverTrips(driverId: string) {
+    return this.carpoolingRepository.findDriverTripsWithRequests(driverId);
+  }
+
+  async getPassengerBookings(passengerId: string) {
+    return this.carpoolingRepository.findPassengerBookings(passengerId);
+  }
+
   async requestSeat(
     routeId: string,
     passengerId: string,
     options?: { injectedFailure?: boolean }
   ) {
-    // 1. Obtener la ruta
     const route = await this.carpoolingRepository.findRouteById(routeId);
     if (!route) {
       throw new AppError('Ruta no encontrada.', 404, 'ERR_CARPOOLING_ROUTE_NOT_FOUND');
     }
 
-    // 2. Verificar que el pasajero no sea el conductor de la ruta
+    if (route.status && route.status !== 'active') {
+      throw new AppError(
+        'No se pueden solicitar asientos en un viaje cancelado o completado.',
+        400,
+        'ERR_CARPOOLING_TRIP_CLOSED'
+      );
+    }
+
+    if (route.status === 'active' && route.departure_time && new Date(route.departure_time).getTime() <= Date.now()) {
+      throw new AppError(
+        'No se pueden solicitar asientos en un viaje cuya hora de salida ya venció.',
+        400,
+        'ERR_CARPOOLING_TRIP_EXPIRED'
+      );
+    }
+
     if (route.driver_id === passengerId) {
       throw new AppError(
         'No puedes solicitar un asiento en tu propia ruta.',
@@ -47,7 +139,6 @@ export class CarpoolingService {
       );
     }
 
-    // 3. Verificar asientos disponibles
     if (route.available_seats <= 0) {
       throw new AppError(
         'No hay asientos disponibles en esta ruta académica.',
@@ -56,7 +147,6 @@ export class CarpoolingService {
       );
     }
 
-    // 4. Verificación previa en lectura (optimización de descarte temprano)
     const existingRequest = await this.carpoolingRepository.findRequest(routeId, passengerId);
     if (
       existingRequest &&
@@ -69,12 +159,10 @@ export class CarpoolingService {
       );
     }
 
-    // 5. Crear solicitud y consultar metadata de forma atómica bajo transacción PostgreSQL
     try {
       const { request, passengerMeta } =
         await this.carpoolingRepository.createRequestTransaction(routeId, passengerId, options);
 
-      // Extraer solo el primer nombre
       const firstName = passengerMeta?.full_name
         ? passengerMeta.full_name.split(' ')[0]
         : 'Estudiante';
@@ -116,9 +204,6 @@ export class CarpoolingService {
     }
   }
 
-  /**
-   * Aprueba la reservación de carpooling de forma transaccional desvelando contactos (Dynamic Handshake).
-   */
   async confirmSeat(routeId: string, driverId: string, passengerId: string) {
     try {
       const contacts = await this.carpoolingRepository.confirmBookingTransaction(
@@ -154,6 +239,20 @@ export class CarpoolingService {
           'ERR_CARPOOLING_FORBIDDEN'
         );
       }
+      if (error.message === 'TRIP_CLOSED') {
+        throw new AppError(
+          'No se pueden confirmar asientos en un viaje cancelado o completado.',
+          400,
+          'ERR_CARPOOLING_TRIP_CLOSED'
+        );
+      }
+      if (error.message === 'TRIP_EXPIRED') {
+        throw new AppError(
+          'No se pueden confirmar asientos en un viaje vencido.',
+          400,
+          'ERR_CARPOOLING_TRIP_EXPIRED'
+        );
+      }
       if (error.message === 'NO_SEATS_AVAILABLE') {
         throw new AppError(
           'No quedan asientos libres en este trayecto.',
@@ -174,6 +273,63 @@ export class CarpoolingService {
           400,
           'ERR_CARPOOLING_INVALID_STATE'
         );
+      }
+      throw error;
+    }
+  }
+
+  async rejectSeat(routeId: string, driverId: string, passengerId: string) {
+    try {
+      await this.carpoolingRepository.rejectRequestTransaction(routeId, driverId, passengerId);
+      return { route_id: routeId, passenger_id: passengerId, status: 'SEAT_REJECTED' as const };
+    } catch (error: any) {
+      if (error.message === 'ROUTE_NOT_FOUND') {
+        throw new AppError('Ruta académica no encontrada.', 404, 'ERR_CARPOOLING_ROUTE_NOT_FOUND');
+      }
+      if (error.message === 'NOT_ROUTE_DRIVER') {
+        throw new AppError('Solo el conductor puede rechazar solicitudes.', 403, 'ERR_CARPOOLING_FORBIDDEN');
+      }
+      if (error.message === 'REQUEST_NOT_FOUND') {
+        throw new AppError('No existe una solicitud pendiente para ese pasajero.', 404, 'ERR_CARPOOLING_REQUEST_NOT_FOUND');
+      }
+      throw error;
+    }
+  }
+
+  async cancelPassengerBooking(routeId: string, passengerId: string) {
+    try {
+      const res = await this.carpoolingRepository.cancelPassengerBookingTransaction(routeId, passengerId);
+      return {
+        route_id: routeId,
+        status: 'SEAT_CANCELLED' as const,
+        restored_seat: res.restoredSeat,
+      };
+    } catch (error: any) {
+      if (error.message === 'ROUTE_NOT_FOUND') {
+        throw new AppError('Ruta académica no encontrada.', 404, 'ERR_CARPOOLING_ROUTE_NOT_FOUND');
+      }
+      if (error.message === 'TRIP_CLOSED') {
+        throw new AppError('No puedes cancelar una reserva en un viaje ya completado.', 400, 'ERR_CARPOOLING_TRIP_CLOSED');
+      }
+      if (error.message === 'REQUEST_NOT_FOUND') {
+        throw new AppError('No cuentas con una solicitud o reserva activa en esta ruta.', 404, 'ERR_CARPOOLING_REQUEST_NOT_FOUND');
+      }
+      throw error;
+    }
+  }
+
+  async updateTripStatus(routeId: string, driverId: string, nextStatus: 'cancelled' | 'completed') {
+    try {
+      return await this.carpoolingRepository.updateTripStatusTransaction(routeId, driverId, nextStatus);
+    } catch (error: any) {
+      if (error.message === 'ROUTE_NOT_FOUND') {
+        throw new AppError('Ruta académica no encontrada.', 404, 'ERR_CARPOOLING_ROUTE_NOT_FOUND');
+      }
+      if (error.message === 'NOT_ROUTE_DRIVER') {
+        throw new AppError('Solo el conductor puede cambiar el estado del viaje.', 403, 'ERR_CARPOOLING_FORBIDDEN');
+      }
+      if (error.message === 'TRIP_CLOSED') {
+        throw new AppError('El viaje ya fue cerrado o cancelado previamente.', 400, 'ERR_CARPOOLING_TRIP_CLOSED');
       }
       throw error;
     }

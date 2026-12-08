@@ -34,12 +34,12 @@ describe('Real Migrations & Catalogs Engine (PostgreSQL Real)', () => {
     const res = await runMigrations(pool);
 
     expect(res.success).toBe(true);
-    expect(res.applied.length).toBe(5);
+    expect(res.applied.length).toBe(10);
     expect(res.skipped.length).toBe(0);
 
-    // Verificar que la tabla de trazabilidad schema_migrations contenga las 5 migraciones
+    // Verificar que la tabla de trazabilidad schema_migrations contenga las 10 migraciones
     const status = await getMigrationStatus(pool);
-    expect(status.applied.length).toBe(5);
+    expect(status.applied.length).toBe(10);
     expect(status.pending.length).toBe(0);
 
     // Verificar existencia de tablas críticas del sistema
@@ -53,6 +53,12 @@ describe('Real Migrations & Catalogs Engine (PostgreSQL Real)', () => {
     expect(tableNames).toContain('professional_schools');
     expect(tableNames).toContain('feed_posts');
     expect(tableNames).toContain('matchmaking_projects');
+    expect(tableNames).toContain('skills');
+    expect(tableNames).toContain('matchmaking_matches');
+    expect(tableNames).toContain('conversations');
+    expect(tableNames).toContain('chat_messages');
+    expect(tableNames).toContain('media_objects');
+    expect(tableNames).toContain('marketplace_items');
     expect(tableNames).toContain('academic_files');
     expect(tableNames).toContain('carpooling_routes');
     expect(tableNames).toContain('campus_alerts');
@@ -71,7 +77,7 @@ describe('Real Migrations & Catalogs Engine (PostgreSQL Real)', () => {
     const secondMigrationRes = await runMigrations(pool);
     expect(secondMigrationRes.success).toBe(true);
     expect(secondMigrationRes.applied.length).toBe(0);
-    expect(secondMigrationRes.skipped.length).toBe(5);
+    expect(secondMigrationRes.skipped.length).toBe(10);
 
     const secondCatalogRes = await loadCatalogs(pool);
     expect(secondCatalogRes.facultiesInserted).toBe(0);
@@ -167,11 +173,11 @@ describe('Real Migrations & Catalogs Engine (PostgreSQL Real)', () => {
     // 3. Ejecutar runMigrations sobre la base existente
     const res = await runMigrations(pool);
     expect(res.success).toBe(true);
-    expect(res.applied.length).toBe(5);
+    expect(res.applied.length).toBe(10);
 
     // 4. Verificar que schema_migrations fue creada y registró todas las versiones
     const status = await getMigrationStatus(pool);
-    expect(status.applied.length).toBe(5);
+    expect(status.applied.length).toBe(10);
 
     // 5. Verificar que los datos sintéticos previos y relaciones foráneas están intactos
     const userCheck = (await pool.query('SELECT * FROM users WHERE id = $1', [legacyUserId])).rows[0];
@@ -205,23 +211,28 @@ describe('Real Migrations & Catalogs Engine (PostgreSQL Real)', () => {
     await pool.query(sql002);
     await pool.query("INSERT INTO schema_migrations (version, name, checksum, execution_time_ms) VALUES ('002', '002_matchmaking.sql', 'fake2', 10)");
 
-    // Estado intermedio: 2 aplicadas, 3 pendientes
+    // Estado intermedio: 2 aplicadas, 8 pendientes
     const midStatus = await getMigrationStatus(pool);
     expect(midStatus.applied.length).toBe(2);
-    expect(midStatus.pending.length).toBe(3);
+    expect(midStatus.pending.length).toBe(8);
 
-    // 2. Reanudar el proceso de migración: debe omitir 001 y 002 y aplicar 003, 004, 005
+    // 2. Reanudar el proceso de migración: debe omitir 001 y 002 y aplicar 003..010
     const resumeRes = await runMigrations(pool);
     expect(resumeRes.success).toBe(true);
     expect(resumeRes.applied).toEqual([
       '003_credits_and_wiki.sql',
       '004_moderation_and_carpooling.sql',
       '005_canonical_extensions.sql',
+      '006_matchmaking_skills_and_projects.sql',
+      '007_private_chat.sql',
+      '008_media_and_feed_enhancements.sql',
+      '009_marketplace_and_wiki.sql',
+      '010_carpooling_enhancements.sql',
     ]);
     expect(resumeRes.skipped).toEqual(['001_base_schema.sql', '002_matchmaking.sql']);
 
     const finalStatus = await getMigrationStatus(pool);
-    expect(finalStatus.applied.length).toBe(5);
+    expect(finalStatus.applied.length).toBe(10);
     expect(finalStatus.pending.length).toBe(0);
   });
 
@@ -410,9 +421,9 @@ describe('Real Migrations & Catalogs Engine (PostgreSQL Real)', () => {
     const failureReason = (failures[0] as PromiseRejectedResult).reason;
     expect(failureReason.message).toContain('No se pudo adquirir el bloqueo de migración (pg_advisory_lock)');
 
-    // Estado final: exactamente 5 migraciones aplicadas sin duplicados
+    // Estado final: exactamente 10 migraciones aplicadas sin duplicados
     const status = await getMigrationStatus(pool);
-    expect(status.applied.length).toBe(5);
+    expect(status.applied.length).toBe(10);
   });
 
   it('Scenario 13: Validación positiva del seed de demostración (Allowlist) y conservación de usuarios existentes', async () => {
