@@ -7,6 +7,7 @@ import {
   Home, 
   Radio, 
   Users, 
+  MessageSquare,
   ShoppingBag, 
   FolderOpen, 
   Briefcase, 
@@ -19,9 +20,10 @@ import {
 
 interface SidebarProps {
   className?: string;
+  onNavigate?: () => void;
 }
 
-export function Sidebar({ className = '' }: SidebarProps) {
+export function Sidebar({ className = '', onNavigate }: SidebarProps) {
   const pathname = usePathname();
   const [user, setUser] = useState<{ full_name: string; email: string; role: string } | null>(null);
 
@@ -54,6 +56,7 @@ export function Sidebar({ className = '' }: SidebarProps) {
     { name: 'Inicio', href: '/', icon: <Home className="w-5 h-5" /> },
     { name: 'Campus Radar', href: '/radar', icon: <Radio className="w-5 h-5" /> },
     { name: 'Matchmaking', href: '/matchmaking', icon: <Users className="w-5 h-5" /> },
+    { name: 'Mensajes', href: '/chat', icon: <MessageSquare className="w-5 h-5" /> },
     { name: 'Marketplace', href: '/marketplace', icon: <ShoppingBag className="w-5 h-5" /> },
     { name: 'Wiki-Files', href: '/wiki-files', icon: <FolderOpen className="w-5 h-5" /> },
     { name: 'Ruta Sancristobalina', href: '/carpooling', icon: <Car className="w-5 h-5" /> },
@@ -138,6 +141,7 @@ export function Sidebar({ className = '' }: SidebarProps) {
               <Link
                 key={item.name}
                 href={item.href}
+                onClick={onNavigate}
                 className={`flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold tracking-wide transition-all ${
                   isActive
                     ? 'bg-primary text-surface shadow-sm'

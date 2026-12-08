@@ -254,6 +254,26 @@ export async function validateMigrationStructure(
       }
     }
   }
+
+  if (version === '007') {
+    const requiredTables = [
+      'user_blocks',
+      'content_reports',
+      'conversations',
+      'conversation_participants',
+      'conversation_contexts',
+      'chat_messages',
+    ];
+    for (const tbl of requiredTables) {
+      const res = await client.query(
+        "SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = $1",
+        [tbl]
+      );
+      if (res.rows.length === 0) {
+        throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Falta la tabla crítica '${tbl}'.`);
+      }
+    }
+  }
 }
 
 /**

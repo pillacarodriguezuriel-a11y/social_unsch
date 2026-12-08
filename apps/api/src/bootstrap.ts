@@ -3,11 +3,12 @@ import { AddressInfo } from 'net';
 import { createApp } from './app';
 import { AppResources, createAppResources } from './composition';
 import { ServerConfig } from './config/env';
+import { attachChatWebSocket } from './modules/chat/chat.ws';
 
 export interface RunningServer {
   server: Server;
   port: number;
-  /** Deja de aceptar conexiones y cierra PostgreSQL y Redis. Idempotente. */
+  /** Deja de aceptar conexiones y cierra WebSocket, PostgreSQL y Redis. Idempotente. */
   stop(): Promise<void>;
 }
 
@@ -30,10 +31,17 @@ export async function startServer(
     throw error;
   }
 
+  const chatWs = attachChatWebSocket(server, {
+    allowedOrigins: resources.deps.allowedOrigins,
+  });
+
   let stopping: Promise<void> | null = null;
   const stop = () => {
     if (!stopping) {
-      stopping = new Promise<void>((resolve) => server.close(() => resolve())).then(() => resources.close());
+      stopping = chatWs
+        .close()
+        .then(() => new Promise<void>((resolve) => server.close(() => resolve())))
+        .then(() => resources.close());
     }
     return stopping;
   };

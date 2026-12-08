@@ -7,6 +7,7 @@ import usersRoutes from './modules/users/users.routes';
 import matchmakingRoutes from './modules/matchmaking/matchmaking.routes';
 import carpoolingRoutes from './modules/carpooling/carpooling.routes';
 import catalogsRoutes from './modules/catalogs/catalogs.routes';
+import { createChatRouter } from './modules/chat/chat.routes';
 import { RadarModule } from './modules/radar/radar.module';
 import { createHealthRouter, DependencyCheck } from './health/health.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
@@ -110,6 +111,7 @@ export function createApp(deps: AppDependencies): Application {
   app.use('/api/v1/matchmaking', matchmakingRoutes);
   app.use('/api/v1/carpooling', carpoolingRoutes);
   app.use('/api/v1/catalogs', catalogsRoutes);
+  app.use('/api/v1/chat', createChatRouter({ rateLimitEnabled }));
 
   // Middleware centralizado de manejo de errores (debe registrarse al final)
   app.use(errorMiddleware);
