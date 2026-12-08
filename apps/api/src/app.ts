@@ -8,6 +8,8 @@ import matchmakingRoutes from './modules/matchmaking/matchmaking.routes';
 import carpoolingRoutes from './modules/carpooling/carpooling.routes';
 import catalogsRoutes from './modules/catalogs/catalogs.routes';
 import { createChatRouter } from './modules/chat/chat.routes';
+import { createMediaRouter } from './modules/media/media.routes';
+import { StorageProvider } from './shared/storage/storage.provider';
 import { RadarModule } from './modules/radar/radar.module';
 import { createHealthRouter, DependencyCheck } from './health/health.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
@@ -34,6 +36,8 @@ export interface AppDependencies {
   trustProxy?: number | boolean;
   /** Activa o desactiva los limitadores de tasa en memoria (`true` por defecto). */
   rateLimitEnabled?: boolean;
+  /** Proveedor de almacenamiento compartido (Supabase Storage en producción, memoria en tests). */
+  storageProvider?: StorageProvider;
 }
 
 /**
@@ -112,6 +116,7 @@ export function createApp(deps: AppDependencies): Application {
   app.use('/api/v1/carpooling', carpoolingRoutes);
   app.use('/api/v1/catalogs', catalogsRoutes);
   app.use('/api/v1/chat', createChatRouter({ rateLimitEnabled }));
+  app.use('/api/v1/media', createMediaRouter({ rateLimitEnabled, storage: deps.storageProvider }));
 
   // Middleware centralizado de manejo de errores (debe registrarse al final)
   app.use(errorMiddleware);
