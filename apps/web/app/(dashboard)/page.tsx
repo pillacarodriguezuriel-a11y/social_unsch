@@ -75,7 +75,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 items-start">
       {/* Columna Central (Feed y Publicador) */}
       <div className="lg:col-span-2 flex flex-col gap-5">
         {errorAlert && (
@@ -150,8 +150,11 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Columna Derecha */}
-      <div className="flex flex-col gap-6">
+      {/* Columna Derecha fija en escritorio (estilo panel lateral de red social) */}
+      <aside
+        aria-label="Campus Radar y Accesos Directos"
+        className="flex flex-col gap-5 lg:sticky lg:top-6 lg:max-h-[calc(100vh-3rem)] lg:overflow-y-auto lg:pr-1 social-sticky-rail"
+      >
         <CampusRadar />
 
         <div className="bg-white border border-secondary/15 rounded-2xl p-5 shadow-sm text-left flex flex-col gap-3">
@@ -180,7 +183,7 @@ export default function DashboardPage() {
             </button>
           </div>
         </div>
-      </div>
+      </aside>
     </div>
   );
 }
