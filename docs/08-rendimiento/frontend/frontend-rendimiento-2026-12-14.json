@@ -1,0 +1,305 @@
+{
+  "generadoEn": "2026-12-14T16:49:42.827Z",
+  "tipoMedicion": "Laboratorio aislado (next start producción + Chromium headless sobre 127.0.0.1; NO constituye telemetría RUM de campo)",
+  "maquina": {
+    "plataforma": "win32 10.0.26300",
+    "cpu": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "memoriaGb": 15.63,
+    "node": "v24.11.1"
+  },
+  "buildNextJs": {
+    "sharedFirstLoadJs": "87.3 kB",
+    "routes": [
+      {
+        "kind": "Static",
+        "route": "/",
+        "routeSize": "10.4 kB",
+        "firstLoadJs": "123 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/_not-found",
+        "routeSize": "873 B",
+        "firstLoadJs": "88.2 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/carpooling",
+        "routeSize": "8.71 kB",
+        "firstLoadJs": "118 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/chat",
+        "routeSize": "8.89 kB",
+        "firstLoadJs": "118 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/jobs",
+        "routeSize": "8.29 kB",
+        "firstLoadJs": "95.6 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/login",
+        "routeSize": "3.31 kB",
+        "firstLoadJs": "121 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/marketplace",
+        "routeSize": "9.51 kB",
+        "firstLoadJs": "119 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/matchmaking",
+        "routeSize": "13.2 kB",
+        "firstLoadJs": "123 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/moderation",
+        "routeSize": "6.61 kB",
+        "firstLoadJs": "93.9 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/radar",
+        "routeSize": "9.03 kB",
+        "firstLoadJs": "122 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/register",
+        "routeSize": "4.96 kB",
+        "firstLoadJs": "123 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/settings",
+        "routeSize": "8.18 kB",
+        "firstLoadJs": "118 kB"
+      },
+      {
+        "kind": "Static",
+        "route": "/wiki-files",
+        "routeSize": "9.07 kB",
+        "firstLoadJs": "118 kB"
+      }
+    ]
+  },
+  "cabecerasEstaticas": {
+    "nextStaticCacheControl": "public, max-age=31536000, immutable",
+    "xPoweredBy": null
+  },
+  "compresionImagenNavegador": {
+    "formatoOriginal": "image/png",
+    "dimensionesOriginales": "2400x1800",
+    "originalBytes": 4245070,
+    "formatoOptimizado": "image/webp",
+    "dimensionesOptimizadas": "1600x1200",
+    "optimizadoBytes": 23364,
+    "reduccionPct": 99.45,
+    "duracionClienteMs": 104.4
+  },
+  "rutas": [
+    {
+      "ruta": "/login",
+      "nombre": "Inicio de Sesión",
+      "ttfbMs": 3.7,
+      "domInteractiveMs": 27.4,
+      "loadEventMs": 61.6,
+      "fcpMs": 248,
+      "lcpMs": 248,
+      "cls": 0.0002,
+      "domNodes": 73,
+      "jsDecodedKb": 411.59,
+      "solicitudesApiIniciales": 0,
+      "endpointsApi": []
+    },
+    {
+      "ruta": "/register",
+      "nombre": "Registro Institucional",
+      "ttfbMs": 2.3,
+      "domInteractiveMs": 26.6,
+      "loadEventMs": 58.6,
+      "fcpMs": 116,
+      "lcpMs": 116,
+      "cls": 0,
+      "domNodes": 137,
+      "jsDecodedKb": 411.59,
+      "solicitudesApiIniciales": 1,
+      "endpointsApi": [
+        "GET /api/v1/catalogs"
+      ]
+    },
+    {
+      "ruta": "/",
+      "nombre": "Feed Principal + Panel Radar",
+      "ttfbMs": 11.2,
+      "domInteractiveMs": 29.8,
+      "loadEventMs": 65.9,
+      "fcpMs": 124,
+      "lcpMs": 200,
+      "cls": 0.0791,
+      "domNodes": 348,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 3,
+      "endpointsApi": [
+        "GET /api/v1/catalogs",
+        "GET /api/v1/radar/status",
+        "GET /api/v1/feed"
+      ]
+    },
+    {
+      "ruta": "/radar",
+      "nombre": "Campus Radar",
+      "ttfbMs": 2.1,
+      "domInteractiveMs": 20.3,
+      "loadEventMs": 55.2,
+      "fcpMs": 80,
+      "lcpMs": 476,
+      "cls": 0.0981,
+      "domNodes": 320,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 1,
+      "endpointsApi": [
+        "GET /api/v1/radar/status"
+      ]
+    },
+    {
+      "ruta": "/matchmaking",
+      "nombre": "Matchmaking Académico",
+      "ttfbMs": 2.3,
+      "domInteractiveMs": 28.1,
+      "loadEventMs": 57.4,
+      "fcpMs": 140,
+      "lcpMs": 140,
+      "cls": 0.0517,
+      "domNodes": 271,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 6,
+      "endpointsApi": [
+        "GET /api/v1/catalogs",
+        "GET /api/v1/matchmaking/profile/me",
+        "GET /api/v1/matchmaking/skills",
+        "GET /api/v1/matchmaking/matches",
+        "GET /api/v1/matchmaking/profiles",
+        "GET /api/v1/matchmaking/skills"
+      ]
+    },
+    {
+      "ruta": "/chat",
+      "nombre": "Mensajería Privada",
+      "ttfbMs": 2.1,
+      "domInteractiveMs": 23,
+      "loadEventMs": 55,
+      "fcpMs": 80,
+      "lcpMs": 120,
+      "cls": 0.0195,
+      "domNodes": 134,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 1,
+      "endpointsApi": [
+        "GET /api/v1/chat/conversations"
+      ]
+    },
+    {
+      "ruta": "/marketplace",
+      "nombre": "Marketplace Sancristobalino",
+      "ttfbMs": 1.8,
+      "domInteractiveMs": 23.2,
+      "loadEventMs": 54.6,
+      "fcpMs": 112,
+      "lcpMs": 112,
+      "cls": 0.0262,
+      "domNodes": 181,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 1,
+      "endpointsApi": [
+        "GET /api/v1/marketplace"
+      ]
+    },
+    {
+      "ruta": "/wiki-files",
+      "nombre": "Wiki-Banco de Archivos",
+      "ttfbMs": 2.5,
+      "domInteractiveMs": 25.8,
+      "loadEventMs": 73,
+      "fcpMs": 152,
+      "lcpMs": 152,
+      "cls": 0.0219,
+      "domNodes": 208,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 2,
+      "endpointsApi": [
+        "GET /api/v1/catalogs",
+        "GET /api/v1/wiki/files"
+      ]
+    },
+    {
+      "ruta": "/carpooling",
+      "nombre": "Ruta Sancristobalina (Carpooling)",
+      "ttfbMs": 1.7,
+      "domInteractiveMs": 21.6,
+      "loadEventMs": 59.2,
+      "fcpMs": 116,
+      "lcpMs": 116,
+      "cls": 0.0982,
+      "domNodes": 173,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 3,
+      "endpointsApi": [
+        "GET /api/v1/carpooling/my/trips",
+        "GET /api/v1/carpooling/my/bookings",
+        "GET /api/v1/carpooling"
+      ]
+    },
+    {
+      "ruta": "/settings",
+      "nombre": "Ajustes de Cuenta (Preferencias Locales)",
+      "ttfbMs": 2,
+      "domInteractiveMs": 19.5,
+      "loadEventMs": 59.1,
+      "fcpMs": 136,
+      "lcpMs": 136,
+      "cls": 0.0252,
+      "domNodes": 255,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 1,
+      "endpointsApi": [
+        "GET /api/v1/catalogs"
+      ]
+    },
+    {
+      "ruta": "/jobs",
+      "nombre": "Job Board (Catálogo Demostración)",
+      "ttfbMs": 1.5,
+      "domInteractiveMs": 23,
+      "loadEventMs": 62.7,
+      "fcpMs": 168,
+      "lcpMs": 168,
+      "cls": 0.0243,
+      "domNodes": 493,
+      "jsDecodedKb": 707.02,
+      "solicitudesApiIniciales": 0,
+      "endpointsApi": []
+    },
+    {
+      "ruta": "/moderation",
+      "nombre": "Consola de Moderación (Prototipo Local)",
+      "ttfbMs": 10.6,
+      "domInteractiveMs": 36.2,
+      "loadEventMs": 66.5,
+      "fcpMs": 180,
+      "lcpMs": 180,
+      "cls": 0.0024,
+      "domNodes": 276,
+      "jsDecodedKb": 727.04,
+      "solicitudesApiIniciales": 0,
+      "endpointsApi": []
+    }
+  ]
+}

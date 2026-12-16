@@ -1,0 +1,296 @@
+{
+  "generadoEn": "2026-12-14T16:14:45.158Z",
+  "herramienta": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+  "git": {
+    "commit": "eb05358cfdadb09f177380caa8ad995fec57cd72",
+    "rama": "feat/final-academic-release-social-unsch"
+  },
+  "maquina": {
+    "plataforma": "win32 10.0.26300",
+    "cpuModelo": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuNucleosLogicos": 12,
+    "memoriaTotalGb": 15.63,
+    "node": "v24.11.1"
+  },
+  "configuracion": {
+    "vus": 50,
+    "duracion": "20s",
+    "cuentas": 30,
+    "publicacionesBase": 5000,
+    "topologiaProxy": "Node.js http round-robin keepAlive sobre 127.0.0.1:3620"
+  },
+  "escenarios": [
+    {
+      "escenario": "1-instancia-pool-16",
+      "instancias": 1,
+      "dbPoolMaxPorInstancia": 16,
+      "presupuestoConexionesTotal": 16,
+      "usuariosVirtuales": 50,
+      "duracion": "20s",
+      "proxyDistribucion": {
+        "totalRequests": 27585,
+        "perTarget": {
+          "http://127.0.0.1:3621": 27585
+        },
+        "proxyErrors": 0
+      },
+      "metricasK6": {
+        "solicitudes": 27565,
+        "solicitudesPorSegundo": 1350.547,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 36.256,
+          "p50": 20.494,
+          "p90": 75.463,
+          "p95": 85.014,
+          "p99": 153.939,
+          "max": 3162.539
+        },
+        "porRuta": {
+          "radar-estado": {
+            "p50": 12.876,
+            "p95": 23.289,
+            "media": 13.93
+          },
+          "feed-lectura": {
+            "p50": 72.254,
+            "p95": 118.082,
+            "media": 74.283
+          },
+          "chat-bandeja": {
+            "p50": 24.763,
+            "p95": 38.676,
+            "media": 25.724
+          },
+          "marketplace-lectura": {
+            "p50": 24.164,
+            "p95": 44.464,
+            "media": 25.629
+          },
+          "catalogs": {
+            "p50": 12.873,
+            "p95": 23.053,
+            "media": 13.818
+          },
+          "feed-escritura": {
+            "p50": 46.443,
+            "p95": 88.945,
+            "media": 52.039
+          }
+        }
+      },
+      "instanciasTelemetria": [
+        {
+          "instancia": 1,
+          "arranqueMs": 572.8,
+          "recursos": {
+            "muestras": 21,
+            "cpuPctMedia": 265.25,
+            "cpuPctP95": 463.42,
+            "rssMbMedia": 195.97,
+            "bucleEventosP95Ms": 21.266,
+            "bucleEventosMaxMs": 22.184
+          }
+        }
+      ],
+      "postgresActividad": {
+        "muestras": 11,
+        "conexionesTotalesMedia": 14.64,
+        "conexionesTotalesMax": 16,
+        "conexionesActivasMedia": 1.18,
+        "conexionesActivasMax": 4
+      }
+    },
+    {
+      "escenario": "2-instancias-pool-8x2",
+      "instancias": 2,
+      "dbPoolMaxPorInstancia": 8,
+      "presupuestoConexionesTotal": 16,
+      "usuariosVirtuales": 50,
+      "duracion": "20s",
+      "proxyDistribucion": {
+        "totalRequests": 28864,
+        "perTarget": {
+          "http://127.0.0.1:3621": 14432,
+          "http://127.0.0.1:3622": 14432
+        },
+        "proxyErrors": 0
+      },
+      "metricasK6": {
+        "solicitudes": 28844,
+        "solicitudesPorSegundo": 1435.955,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 34.507,
+          "p50": 14.78,
+          "p90": 80.583,
+          "p95": 115.781,
+          "p99": 283.066,
+          "max": 2488.135
+        },
+        "porRuta": {
+          "radar-estado": {
+            "p50": 9.716,
+            "p95": 25.187,
+            "media": 11.462
+          },
+          "feed-lectura": {
+            "p50": 58.979,
+            "p95": 191.22,
+            "media": 75.46
+          },
+          "marketplace-lectura": {
+            "p50": 18.623,
+            "p95": 52.858,
+            "media": 23.564
+          },
+          "catalogs": {
+            "p50": 9.415,
+            "p95": 26.916,
+            "media": 11.586
+          },
+          "chat-bandeja": {
+            "p50": 19.101,
+            "p95": 52.641,
+            "media": 23.596
+          },
+          "feed-escritura": {
+            "p50": 44.561,
+            "p95": 208.917,
+            "media": 62.193
+          }
+        }
+      },
+      "instanciasTelemetria": [
+        {
+          "instancia": 1,
+          "arranqueMs": 516.4,
+          "recursos": {
+            "muestras": 20,
+            "cpuPctMedia": 154.36,
+            "cpuPctP95": 309.26,
+            "rssMbMedia": 179.64,
+            "bucleEventosP95Ms": 18.792,
+            "bucleEventosMaxMs": 19.104
+          }
+        },
+        {
+          "instancia": 2,
+          "arranqueMs": 596.5,
+          "recursos": {
+            "muestras": 20,
+            "cpuPctMedia": 172.31,
+            "cpuPctP95": 270.19,
+            "rssMbMedia": 181.61,
+            "bucleEventosP95Ms": 19.857,
+            "bucleEventosMaxMs": 22.61
+          }
+        }
+      ],
+      "postgresActividad": {
+        "muestras": 10,
+        "conexionesTotalesMedia": 14.6,
+        "conexionesTotalesMax": 16,
+        "conexionesActivasMedia": 1.3,
+        "conexionesActivasMax": 6
+      }
+    },
+    {
+      "escenario": "2-instancias-pool-15x2",
+      "instancias": 2,
+      "dbPoolMaxPorInstancia": 15,
+      "presupuestoConexionesTotal": 30,
+      "usuariosVirtuales": 50,
+      "duracion": "20s",
+      "proxyDistribucion": {
+        "totalRequests": 35689,
+        "perTarget": {
+          "http://127.0.0.1:3621": 17845,
+          "http://127.0.0.1:3622": 17844
+        },
+        "proxyErrors": 0
+      },
+      "metricasK6": {
+        "solicitudes": 35669,
+        "solicitudesPorSegundo": 1758.397,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 27.795,
+          "p50": 17.186,
+          "p90": 51.472,
+          "p95": 65.501,
+          "p99": 124.395,
+          "max": 2667.165
+        },
+        "porRuta": {
+          "radar-estado": {
+            "p50": 13.445,
+            "p95": 25.96,
+            "media": 14.608
+          },
+          "chat-bandeja": {
+            "p50": 17.588,
+            "p95": 33.495,
+            "media": 18.952
+          },
+          "feed-escritura": {
+            "p50": 42.878,
+            "p95": 107.902,
+            "media": 50.383
+          },
+          "catalogs": {
+            "p50": 12.95,
+            "p95": 25.789,
+            "media": 14.201
+          },
+          "marketplace-lectura": {
+            "p50": 16.8,
+            "p95": 33.231,
+            "media": 18.316
+          },
+          "feed-lectura": {
+            "p50": 44.444,
+            "p95": 88.014,
+            "media": 48.678
+          }
+        }
+      },
+      "instanciasTelemetria": [
+        {
+          "instancia": 1,
+          "arranqueMs": 682.5,
+          "recursos": {
+            "muestras": 20,
+            "cpuPctMedia": 211.65,
+            "cpuPctP95": 306.26,
+            "rssMbMedia": 176.53,
+            "bucleEventosP95Ms": 19.153,
+            "bucleEventosMaxMs": 19.169
+          }
+        },
+        {
+          "instancia": 2,
+          "arranqueMs": 634.2,
+          "recursos": {
+            "muestras": 21,
+            "cpuPctMedia": 180.26,
+            "cpuPctP95": 306.02,
+            "rssMbMedia": 190.31,
+            "bucleEventosP95Ms": 19.022,
+            "bucleEventosMaxMs": 21.692
+          }
+        }
+      ],
+      "postgresActividad": {
+        "muestras": 10,
+        "conexionesTotalesMedia": 27.2,
+        "conexionesTotalesMax": 30,
+        "conexionesActivasMedia": 2.1,
+        "conexionesActivasMax": 6
+      }
+    }
+  ]
+}
