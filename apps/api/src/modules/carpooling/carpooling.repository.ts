@@ -57,7 +57,7 @@ export class CarpoolingRepository {
              price_soles, driver_alias, COALESCE(status, 'active') as status, notes
       FROM carpooling_routes
       WHERE available_seats > 0
-        AND COALESCE(status, 'active') = 'active'
+        AND status = 'active'
         AND departure_time > NOW()
     `;
 

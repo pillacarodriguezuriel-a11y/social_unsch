@@ -310,6 +310,20 @@ export async function validateMigrationStructure(
       throw new Error(`[Incompatibilidad de Esquema en ${fileName}]: Faltan columnas en 'carpooling_routes'.`);
     }
   }
+
+  if (version === '011') {
+    const idxRes = await client.query<{ indexname: string }>(
+      "SELECT indexname FROM pg_indexes WHERE schemaname = 'public' AND tablename = 'feed_posts'"
+    );
+    const indexes = new Set(idxRes.rows.map((r) => r.indexname));
+    for (const requiredIdx of ['idx_feed_posts_visible_created', 'idx_feed_posts_faculty_created']) {
+      if (!indexes.has(requiredIdx)) {
+        throw new Error(
+          `[Incompatibilidad de Esquema en ${fileName}]: Falta el índice de escalabilidad '${requiredIdx}'.`
+        );
+      }
+    }
+  }
 }
 
 /**
