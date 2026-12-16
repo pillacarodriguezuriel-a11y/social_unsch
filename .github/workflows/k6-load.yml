@@ -1,0 +1,71 @@
+name: Pruebas de Carga k6 (Laboratorio Local Aislado)
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'Campaña aislada a ejecutar exclusivamente contra 127.0.0.1'
+        required: true
+        default: 'quick-campaign'
+        type: choice
+        options:
+          - quick-campaign
+          - cache-benchmark
+
+permissions:
+  contents: read
+
+jobs:
+  k6-isolated-lab:
+    name: Grafana k6 sobre Contenedores Efímeros Locales (Prohibido Producción)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20.14.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.14.0'
+          cache: 'npm'
+
+      - name: Instalar Grafana k6 en el runner
+        uses: grafana/setup-k6-action@v1
+
+      - name: Instalación limpia de dependencias
+        run: npm ci
+
+      - name: Compilar contratos, dominios y API
+        run: npm run build:contracts && npm run build:radar-domain && npm run build:feed-domain && npm run build:api
+
+      - name: Ejecutar campaña aislada contra 127.0.0.1
+        shell: bash
+        env:
+          K6_MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          if [ "${K6_MODE}" = "cache-benchmark" ]; then
+            CACHE_BENCH_DURATION="15s" node scripts/run-cache-benchmark.js
+          else
+            LOAD_VUS="10,25" \
+            LOAD_DURATION="15s" \
+            LOAD_CATALOG_DURATION="15s" \
+            LOAD_SMOKE_DURATION="10s" \
+            LOAD_RECOVERY_DURATION="10s" \
+            LOAD_BASE_POSTS="1000" \
+            node scripts/run-load-tests.js
+          fi
+
+      - name: Publicar artefactos JSON sanitizados de la corrida
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-isolated-${{ inputs.mode }}
+          retention-days: 7
+          if-no-files-found: ignore
+          path: |
+            docs/08-rendimiento/k6/*.json
+            docs/08-rendimiento/k6/resumenes/*.json
+            docs/08-rendimiento/cache/*.json
+            docs/08-rendimiento/cache/k6-resumenes/*.json
