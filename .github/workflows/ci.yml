@@ -156,7 +156,9 @@ jobs:
 
       - name: Eliminar contenedores de prueba
         if: always()
-        run: docker rm -f social_unsch_2cuentas_pg social_unsch_2cuentas_redis social_unsch_2cuentas_storage_pg social_unsch_2cuentas_storage_api || true
+        run: |
+          docker rm -f social_unsch_2cuentas_pg social_unsch_2cuentas_redis social_unsch_2cuentas_storage_pg social_unsch_2cuentas_storage_api || true
+          docker network rm social_unsch_2cuentas_storage_net || true
 
   browser-e2e:
     name: Trayectos Críticos en Navegador Real (Chromium)
@@ -185,4 +187,6 @@ jobs:
 
       - name: Eliminar contenedores de prueba
         if: always()
-        run: docker rm -f social_unsch_browser_pg social_unsch_browser_redis social_unsch_browser_multi_pg social_unsch_browser_multi_redis social_unsch_bmulti_storage_pg social_unsch_bmulti_storage_api || true
+        run: |
+          docker rm -f social_unsch_browser_pg social_unsch_browser_redis social_unsch_browser_multi_pg social_unsch_browser_multi_redis social_unsch_bmulti_storage_pg social_unsch_bmulti_storage_api || true
+          docker network rm social_unsch_bmulti_storage_net || true

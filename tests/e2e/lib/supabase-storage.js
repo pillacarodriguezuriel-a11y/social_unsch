@@ -76,6 +76,7 @@ class SupabaseStorageStack {
     this.jwtSecret = options.jwtSecret || crypto.randomBytes(32).toString('hex');
     this.pgName = `${this.prefix}_pg`;
     this.apiName = `${this.prefix}_api`;
+    this.netName = `${this.prefix}_net`;
     this.gateway = null;
     this.serviceKey = jwt.sign({ role: 'service_role', iss: 'supabase' }, this.jwtSecret, { expiresIn: '1h' });
     this.anonKey = jwt.sign({ role: 'anon', iss: 'supabase' }, this.jwtSecret, { expiresIn: '1h' });
@@ -92,11 +93,13 @@ class SupabaseStorageStack {
 
   removeContainers() {
     dockerQuiet(['rm', '-f', this.pgName, this.apiName]);
+    dockerQuiet(['network', 'rm', this.netName]);
   }
 
   async start() {
     this.removeContainers();
-    docker(['run', '-d', '--name', this.pgName, '-p', `127.0.0.1:${this.pgPort}:5432`,
+    docker(['network', 'create', this.netName]);
+    docker(['run', '-d', '--name', this.pgName, '--network', this.netName, '-p', `127.0.0.1:${this.pgPort}:5432`,
       '-e', 'POSTGRES_DB=storage', '-e', 'POSTGRES_USER=postgres', '-e', 'POSTGRES_PASSWORD=storage',
       'postgres:15-alpine']);
     await waitFor(
@@ -106,13 +109,13 @@ class SupabaseStorageStack {
     docker(['exec', this.pgName, 'psql', '-U', 'postgres', '-d', 'storage', '-c', ROLES_SQL]);
 
     docker(['run', '-d', '--name', this.apiName,
-      '--add-host=host.docker.internal:host-gateway',
+      '--network', this.netName,
       '-p', `127.0.0.1:${this.storagePort}:5000`,
       '-e', `ANON_KEY=${this.anonKey}`,
       '-e', `SERVICE_KEY=${this.serviceKey}`,
       '-e', `AUTH_JWT_SECRET=${this.jwtSecret}`,
       '-e', `PGRST_JWT_SECRET=${this.jwtSecret}`,
-      '-e', `DATABASE_URL=postgres://postgres:storage@host.docker.internal:${this.pgPort}/storage`,
+      '-e', `DATABASE_URL=postgres://postgres:storage@${this.pgName}:5432/storage`,
       '-e', 'FILE_SIZE_LIMIT=52428800',
       '-e', 'STORAGE_BACKEND=file',
       '-e', 'FILE_STORAGE_BACKEND_PATH=/var/lib/storage',
