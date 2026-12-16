@@ -145,6 +145,101 @@
           "checks"
         ]
       },
+      "HealthCacheResponse": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "degraded",
+              "disabled"
+            ]
+          },
+          "driver": {
+            "type": "string",
+            "enum": [
+              "redis",
+              "disabled"
+            ]
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "ttlSeconds": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "metrics": {
+            "type": "object",
+            "properties": {
+              "hits": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "misses": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "hitRatio": {
+                "type": "number",
+                "nullable": true,
+                "minimum": 0,
+                "maximum": 1
+              },
+              "coalesced": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "errors": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "fallbacks": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "bypassed": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "invalidations": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "circuitOpen": {
+                "type": "boolean"
+              },
+              "circuitState": {
+                "type": "string",
+                "enum": [
+                  "closed",
+                  "open"
+                ]
+              }
+            },
+            "required": [
+              "hits",
+              "misses",
+              "hitRatio",
+              "coalesced",
+              "errors",
+              "fallbacks",
+              "bypassed",
+              "invalidations",
+              "circuitOpen",
+              "circuitState"
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "driver",
+          "enabled",
+          "ttlSeconds",
+          "metrics"
+        ]
+      },
       "RegisterRequest": {
         "type": "object",
         "properties": {
@@ -1422,6 +1517,46 @@
                   "checks": {
                     "database": "down",
                     "radar": "up"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/health/cache": {
+      "get": {
+        "operationId": "healthCache",
+        "tags": [
+          "Health"
+        ],
+        "summary": "Contadores de la caché de datos de referencia",
+        "description": "Expone aciertos, fallos, errores, omisiones por cortacircuitos e invalidaciones de la caché del catálogo institucional, junto al controlador activo y el TTL configurado. No devuelve claves ni valores cacheados. Permite medir la tasa de aciertos durante una prueba de carga.",
+        "responses": {
+          "200": {
+            "description": "Estado y contadores de la caché.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthCacheResponse"
+                },
+                "example": {
+                  "status": "active",
+                  "driver": "redis",
+                  "enabled": true,
+                  "ttlSeconds": 300,
+                  "metrics": {
+                    "hits": 1187,
+                    "misses": 1,
+                    "hitRatio": 0.999158,
+                    "coalesced": 0,
+                    "errors": 0,
+                    "fallbacks": 0,
+                    "bypassed": 0,
+                    "invalidations": 0,
+                    "circuitOpen": false,
+                    "circuitState": "closed"
                   }
                 }
               }

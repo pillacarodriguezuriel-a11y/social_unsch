@@ -6,12 +6,13 @@ import { createAuthRouter } from './modules/auth/auth.routes';
 import usersRoutes from './modules/users/users.routes';
 import matchmakingRoutes from './modules/matchmaking/matchmaking.routes';
 import carpoolingRoutes from './modules/carpooling/carpooling.routes';
-import catalogsRoutes from './modules/catalogs/catalogs.routes';
+import { createCatalogsRouter } from './modules/catalogs/catalogs.routes';
 import { createChatRouter } from './modules/chat/chat.routes';
 import { createMediaRouter } from './modules/media/media.routes';
 import { createMarketplaceRouter } from './modules/marketplace/marketplace.routes';
 import { createWikiRouter } from './modules/wiki/wiki.routes';
 import { StorageProvider } from './shared/storage/storage.provider';
+import { CacheProvider } from './shared/cache/cache.provider';
 import { RadarModule } from './modules/radar/radar.module';
 import { createHealthRouter, DependencyCheck } from './health/health.routes';
 import { errorMiddleware } from './middlewares/error.middleware';
@@ -40,6 +41,11 @@ export interface AppDependencies {
   rateLimitEnabled?: boolean;
   /** Proveedor de almacenamiento compartido (Supabase Storage en producción, memoria en tests). */
   storageProvider?: StorageProvider;
+  /**
+   * Caché de datos de referencia (catálogo institucional). Opcional: sin ella las rutas de
+   * catálogos consultan PostgreSQL en cada solicitud, como antes de introducirla.
+   */
+  cache?: CacheProvider;
 }
 
 /**
@@ -61,7 +67,7 @@ export function createApp(deps: AppDependencies): Application {
   app.use(createApiLoggingMiddleware('social-unsch-api'));
 
   // Salud: fuera de /api/v1 y antes de CORS (la consulta la plataforma, no el navegador)
-  app.use('/health', createHealthRouter(deps.readinessChecks));
+  app.use('/health', createHealthRouter(deps.readinessChecks, { cache: deps.cache }));
 
   // Documentación OpenAPI y Swagger UI pública (antes de CORS para consulta directa en navegador)
   app.get('/api/openapi.json', (_req, res) => {
@@ -116,7 +122,7 @@ export function createApp(deps: AppDependencies): Application {
   app.use('/api/v1/feed', deps.feedRouter);
   app.use('/api/v1/matchmaking', matchmakingRoutes);
   app.use('/api/v1/carpooling', carpoolingRoutes);
-  app.use('/api/v1/catalogs', catalogsRoutes);
+  app.use('/api/v1/catalogs', createCatalogsRouter({ cache: deps.cache }));
   app.use('/api/v1/chat', createChatRouter({ rateLimitEnabled }));
   app.use('/api/v1/media', createMediaRouter({ rateLimitEnabled, storage: deps.storageProvider }));
   app.use('/api/v1/marketplace', createMarketplaceRouter({ rateLimitEnabled }));

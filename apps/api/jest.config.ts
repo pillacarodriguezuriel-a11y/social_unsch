@@ -54,6 +54,9 @@ const config: Config = {
     'src/modules/carpooling/carpooling.validators.ts',
     'src/modules/radar/radar.controller.ts',
     'src/modules/catalogs/catalogs.controller.ts',
+    'src/modules/catalogs/catalogs.routes.ts',
+    'src/modules/catalogs/catalogs.cache.ts',
+    'src/shared/cache/cache.provider.ts',
     // Etapa 3: composición, arranque, configuración, salud y montaje de Radar
     'src/app.ts',
     'src/bootstrap.ts',

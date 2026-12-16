@@ -63,6 +63,28 @@ export function buildOpenApiDocument() {
     })
   );
 
+  const HealthCacheResponse = registry.register(
+    'HealthCacheResponse',
+    z.object({
+      status: z.enum(['active', 'degraded', 'disabled']),
+      driver: z.enum(['redis', 'disabled']),
+      enabled: z.boolean(),
+      ttlSeconds: z.number().int().nonnegative(),
+      metrics: z.object({
+        hits: z.number().int().nonnegative(),
+        misses: z.number().int().nonnegative(),
+        hitRatio: z.number().min(0).max(1).nullable(),
+        coalesced: z.number().int().nonnegative(),
+        errors: z.number().int().nonnegative(),
+        fallbacks: z.number().int().nonnegative(),
+        bypassed: z.number().int().nonnegative(),
+        invalidations: z.number().int().nonnegative(),
+        circuitOpen: z.boolean(),
+        circuitState: z.enum(['closed', 'open']),
+      }),
+    })
+  );
+
   const RegisterRequest = registry.register('RegisterRequest', registerSchema);
 
   const RegisterResponse = registry.register(
@@ -373,6 +395,44 @@ export function buildOpenApiDocument() {
           'application/json': {
             schema: HealthReadyResponse,
             example: { status: 'unavailable', checks: { database: 'down', radar: 'up' } },
+          },
+        },
+      },
+    },
+  });
+
+  registry.registerPath({
+    method: 'get',
+    path: '/health/cache',
+    operationId: 'healthCache',
+    tags: ['Health'],
+    summary: 'Contadores de la caché de datos de referencia',
+    description:
+      'Expone aciertos, fallos, errores, omisiones por cortacircuitos e invalidaciones de la caché del catálogo institucional, junto al controlador activo y el TTL configurado. No devuelve claves ni valores cacheados. Permite medir la tasa de aciertos durante una prueba de carga.',
+    responses: {
+      200: {
+        description: 'Estado y contadores de la caché.',
+        content: {
+          'application/json': {
+            schema: HealthCacheResponse,
+            example: {
+              status: 'active',
+              driver: 'redis',
+              enabled: true,
+              ttlSeconds: 300,
+              metrics: {
+                hits: 1187,
+                misses: 1,
+                hitRatio: 0.999158,
+                coalesced: 0,
+                errors: 0,
+                fallbacks: 0,
+                bypassed: 0,
+                invalidations: 0,
+                circuitOpen: false,
+                circuitState: 'closed',
+              },
+            },
           },
         },
       },
