@@ -32,7 +32,7 @@ Discrepancias dentro del propio código:
 | RN-14 | Votos y estados caducan a los 15 minutos | Vigencia de las claves (TTL 900 s) | [radar.repository.ts](../../packages/radar-domain/src/radar.repository.ts) |
 | RN-15 | Sin consenso vigente, el estado es «indefinido» | Repositorio compartido | [radar.repository.ts](../../packages/radar-domain/src/radar.repository.ts) |
 
-Las reglas de Feed (`RN-16` a `RN-19`) se ejecutan desde `@social-unsch/feed-domain`: [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) y [feed.repository.ts](../../packages/feed-domain/src/feed.repository.ts).
+Las reglas de Feed (`RN-16` a `RN-19`) se ejecutan desde `@social-unsch/feed-domain`: [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) y [pg-feed.repository.ts](../../packages/feed-domain/src/pg-feed.repository.ts).
 
 El [README](../../README.md) describe la biblioteca como «sótano a tercer piso»; el código nombra los pisos del 1 al 4.
 
@@ -42,7 +42,7 @@ El [README](../../README.md) describe la biblioteca como «sótano a tercer piso
 |---|---|---|---|
 | RN-16 | Una publicación tiene entre 1 y 2000 caracteres | Servicio compartido (`@social-unsch/feed-domain`) | [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) |
 | RN-17 | El autor es siempre el usuario del token | Controlador HTTP compartido | [http.ts](../../packages/feed-domain/src/http.ts) |
-| RN-18 | Solo se listan publicaciones visibles | Consulta compartida | [feed.repository.ts](../../packages/feed-domain/src/feed.repository.ts) |
+| RN-18 | Solo se listan publicaciones visibles | Consulta compartida | [pg-feed.repository.ts](../../packages/feed-domain/src/pg-feed.repository.ts) |
 | RN-19 | Una página tiene como máximo 50 publicaciones | Servicio compartido | [feed.service.ts](../../packages/feed-domain/src/feed.service.ts) |
 
 ## Matchmaking

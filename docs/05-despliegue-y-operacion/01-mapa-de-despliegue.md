@@ -1,170 +1,99 @@
 # Mapa de despliegue
 
-Dónde se ejecuta cada pieza del sistema y qué se pudo comprobar. Este documento separa con cuidado tres cosas: lo **verificado** por observación propia, lo **informado** por documentos previos y lo **pendiente de verificación**.
+Dónde se ejecuta cada pieza del sistema y qué se comprobó empíricamente. Este documento separa con rigor lo **verificado** en vivo mediante sondas de solo lectura, lo **implementado en la rama candidata** y lo **diferido deliberadamente por presupuesto cero (`0,00 USD`)**.
 
-> **Decisión vigente de release académico sin presupuesto (2026-11-29, [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)):** Producción opera bajo la **Opción A**: Frontend estático en **Vercel Hobby** ([`apps/web/vercel.json`](../../apps/web/vercel.json)) + una única API modular (`apps/api`) en **Render Free** ([`render.yaml`](../../render.yaml)) con `RADAR_MODE=local`, `FEED_MODE=local`, `TRUST_PROXY=1` y `DB_POOL_MAX=15`, respaldada por **Supabase Free Nano** (PostgreSQL) y **Upstash Free** (Redis). Los servicios independientes `apps/radar` y `apps/feed` están **implementados, consolidados y validados localmente**, pero su activación en producción queda **diferida** explícitamente por incompatibilidad operativa de arranques en frío independientes y cuota compartida de 750 h-instancia/mes en Render Free.
+> **Actualización de entrega final (`2026-12-14`, `P-33` resuelto):** Se incorporó y verificó en vivo el dominio oficial **`https://www.socialunsch.me`** (`https://socialunsch.me` redirige con `308 Permanent Redirect`), adquirido a costo **`0,00 USD` durante el primer año** mediante **GitHub Student Developer Pack + Namecheap for Education** (`Auto-Renew` desactivado). Evidencia completa de DNS, TLS 1.3, HSTS, caché de borde Vercel (`x-vercel-cache: HIT`) y CORS contra Render en [`05-dominio-dns-cdn.md`](05-dominio-dns-cdn.md) y [`dns-cdn-produccion-2026-12-14.json`](../09-entrega-final/evidencias/dns-cdn-produccion-2026-12-14.json). Asimismo, el respaldo lógico ahora incluye compresión `gzip`, cifrado autenticado **`AES-256-GCM`** (`SUNSCHBK`), retención configurable y programación local documentada (`P-31` resuelto).
 
-> **Comprobación externa de producción (2026-11-29):** Sobre `origin/main` (`03726a9`), en sonda HTTP de solo lectura: `https://social-unsch.onrender.com/health/live` respondió 200 en 17,354 s (arranque en frío tras suspensión) con cabecera `x-request-id`; `/health/ready` respondió 200 `{"status":"ready","checks":{"database":"up","radar":"up"}}` (sin clave `feed`, confirmando `FEED_MODE=local`); `/api/v1/catalogs` respondió 200; `https://social-unsch-lemon.vercel.app/login` respondió 200 en 0,731 s; `social-unsch-radar.onrender.com/health/live` y `social-unsch-feed.onrender.com/health/live` devolvieron 404 (no desplegados). No se ejecutaron pruebas destructivas contra producción ni se contó con acceso a los paneles privados.
+> **Revisión histórica previa (`2026-12-10` y `2026-11-29`, [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)):** Producción opera bajo la **Opción A**: Frontend estático en **Vercel Hobby** ([`apps/web/vercel.json`](../../apps/web/vercel.json)) + una única API modular (`apps/api`) en **Render Free** ([`render.yaml`](../../render.yaml)) con `RADAR_MODE=local`, `FEED_MODE=local`, `TRUST_PROXY=1` y `DB_POOL_MAX=15`, respaldada por **Supabase Free** (PostgreSQL + Storage privado) y **Upstash Free** (Redis). Los servicios independientes `apps/radar` y `apps/feed` están implementados y validados en CI/E2E, con despliegue distribuido diferido para evitar arranques en frío encadenados.
 
-> **Comprobación del 2026-11-23.** `/health/ready` de la API: **503, `database: down`, `radar: up`**. PostgreSQL de producción no respondía. `/health/live` no contestó en 70 s. El servicio Radar seguía respondiendo 404. Configuración y activación preparadas en el [cierre de la etapa 4](../migracion/ETAPA_04_CIERRE_VALIDACION_RADAR.md).
+---
 
-> **Comprobación del 2026-10-30.** API: `/health/live` 200 (32,6 s en frío) y `/health/ready` con `database: up` y `radar: up`, lo que confirma que Redis responde. La respuesta incluye `x-request-id`, añadida por la etapa 4: la API desplegada ya tiene ese código, lo que indica despliegue automático desde `main`. Web: `/login` 200 y último despliegue de producción en `b763885`. Servicio Radar en `social-unsch-radar.onrender.com`: **404, no desplegado**. Donde las tablas siguientes digan otra cosa sobre Redis, prevalece esta nota.
-
-## Configuración operativa de Radar
-
-La configuración candidata mantiene Radar local hasta superar los gates y contar con autorización. El servicio independiente necesita plan sin suspensión, región/workspace compatibles con API, Redis compartido para revertir y JWT público. Los valores, costos públicos, controles y límites de acceso están en [Operación de Radar](../migracion/ETAPA_05_OPERACION_RADAR.md). Un 404 en el dominio previsto no prueba inexistencia de un servicio bajo otro nombre. El SHA de API debe confirmarse en el panel, no inferirse del deployment de Vercel.
-
-Las tablas y comprobaciones históricas siguientes no sustituyen la ronda más reciente del informe de operación: PostgreSQL respondió en ella; la causa de la indisponibilidad previa sigue sin confirmar.
-
-## Mapa
+## 1. Mapa vigente de despliegue en producción (`2026-12-14`)
 
 ```mermaid
 flowchart TB
-    DEV(["Propietario"])
-    GH["GitHub<br/>rama main"]
+    DEV(["Propietario / Operador"])
+    GH["GitHub + GitHub Actions<br/>5 jobs CI + k6 manual"]
+    DNS["Namecheap BasicDNS<br/>socialunsch.me (A / CNAME)"]
 
-    subgraph VERCEL["Vercel"]
-        WEB["Aplicación web<br/>páginas estáticas"]
+    subgraph VERCEL["Vercel Hobby + Edge CDN"]
+        WEB["Aplicación Web Estática (apps/web)<br/>https://www.socialunsch.me<br/>Respaldo: social-unsch-lemon.vercel.app"]
     end
-    subgraph RENDER["Render"]
-        API["API Express<br/>un servicio Node<br/>Radar y Feed en modo local"]
-        RSV["Servicio Radar<br/>NO DESPLEGADO"]
-        FSV["Servicio Feed<br/>NO DESPLEGADO"]
-    end
-    subgraph DATOS["Servicios de datos gestionados"]
-        PG[("PostgreSQL<br/>proveedor informado: Supabase")]
-        RD[("Redis<br/>proveedor informado: Upstash")]
-    end
-    NAV(["Navegador del usuario"])
 
-    DEV -- "git push" --> GH
-    GH -- "despliegue automático" --> WEB
-    GH -. "despliegue automático, inferido" .-> API
-    NAV -- "HTTPS" --> WEB
-    NAV -- "HTTPS, API" --> API
-    API --> PG
-    API --> RD
-    API -. "RADAR_MODE=proxy, sin activar" .-> RSV
-    API -. "FEED_MODE=proxy, sin activar" .-> FSV
-    RSV -. .-> RD
-    FSV -. .-> PG
-    DEV -. "migraciones manuales" .-> PG
+    subgraph RENDER["Render Free"]
+        API["API Modular + WebSocket (apps/api)<br/>https://social-unsch.onrender.com<br/>RADAR_MODE=local · FEED_MODE=local"]
+        RSV["Servicio Radar (apps/radar)<br/>DIFERIDO EN PROD (ADR-012)"]
+        FSV["Servicio Feed (apps/feed)<br/>DIFERIDO EN PROD (ADR-012)"]
+    end
 
-    classDef ausente stroke-dasharray: 5 5
-    class RSV,FSV ausente
+    subgraph DATOS["Servicios de Datos Gestionados (Capa Gratuita)"]
+        PG[("Supabase PostgreSQL Free<br/>Persistencia relacional")]
+        ST[("Supabase Storage Free<br/>Buckets privados media + wiki")]
+        RD[("Upstash Redis Free<br/>Radar Lua + Caché Catálogos")]
+    end
+
+    NAV(["Navegador del Estudiante / Docente"])
+
+    DEV -- "git push / Pull Request" --> GH
+    GH -- "Despliegue automático (main)" --> WEB
+    GH -- "Despliegue automático (main)" --> API
+    NAV -- "1. Consulta DNS" --> DNS
+    DNS -- "2. A / CNAME" --> WEB
+    NAV -- "3. HTTPS TLS 1.3 (Brotli, CDN HIT)" --> WEB
+    NAV -- "4. HTTPS REST /api/v1 + WSS /ws/chat" --> API
+    API -- "pg.Pool (max=15)" --> PG
+    API -- "service_role (privado)" --> ST
+    API -- "ioredis (TLS)" --> RD
+    API -. "Proxy desactivado en prod" .-> RSV
+    API -. "Proxy desactivado en prod" .-> FSV
+    DEV -. "Respaldos cifrados AES-256-GCM" .-> PG
+
+    classDef diferido stroke-dasharray: 5 5
+    class RSV,FSV diferido
 ```
 
-Trazo continuo: relación verificada. Trazo discontinuo: relación prevista o sin verificar. Los dos servicios con borde discontinuo **tienen código en `main` pero no existen en la plataforma**: en producción la API los atiende en su propio proceso.
+---
 
-## Estado por plataforma
+## 2. Estado verificado por plataforma (`2026-12-14`)
 
-### Vercel: aplicación web
+### 2.1. Dominio oficial, Namecheap BasicDNS y Vercel Edge CDN (`apps/web`)
 
-| Aspecto | Valor | Estado |
+| Aspecto | Valor verificado | Evidencia (`2026-12-14`) |
 |---|---|---|
-| Repositorio de origen | `pillacarodriguezuriel-a11y/social_unsch` | Verificado: GitHub registra despliegues creados por la integración de Vercel |
-| Rama de producción | `main` | Verificado: el despliegue de producción más reciente corresponde al commit `b763885` |
-| Despliegues de vista previa | Se crean para ramas distintas de `main` | Verificado: GitHub registra despliegues de entorno «Preview» para ramas del repositorio |
-| Dirección pública | `https://social-unsch-lemon.vercel.app` | Verificado: `/login` respondió 200 |
-| URL de API incrustada | `https://social-unsch.onrender.com/api/v1` | Verificado el 2026-10-10 inspeccionando el código publicado; no se repitió el 2026-10-12 |
-| Comando de compilación, directorio raíz, variables | — | Pendiente de verificación |
+| Dominio oficial | **`https://www.socialunsch.me`** (`socialunsch.me` → `308` hacia `www`) | `dns-cdn-produccion-2026-12-14.json` |
+| Costo de adquisición | **`0,00 USD` (Año 1)** vía *GitHub Student Developer Pack + Namecheap for Education* (`Auto-Renew` desactivado) | Verificado en panel del titular |
+| Registros DNS públicos | `NS`: `dns1/dns2.registrar-servers.com` · `A (@)`: `216.198.79.1` · `CNAME (www)`: `72e6ee34dba8e4ce.vercel-dns-017.com` | Consulta DNS pública de solo lectura |
+| TLS y seguridad | `TLSv1.3` (`Let's Encrypt YE1/YE2`), HSTS `max-age=63072000`, `X-Content-Type-Options: nosniff` | Inspección TLS autorizada |
+| Caché de borde CDN | `x-vercel-cache: HIT` en `/login` y `MISS → HIT` con `Cache-Control: public,max-age=31536000,immutable` en `/_next/static/chunks/*` | Sonda HTTP repetida sin mutación |
+| Configuración versionada | [`apps/web/vercel.json`](../../apps/web/vercel.json) | En repositorio desde PR #13 |
 
-Consecuencia operativa: **todo cambio que llega a `main` publica el frontend**, y toda rama subida genera un despliegue de vista previa. No hay archivo `vercel.json` en el repositorio; la configuración vive en el panel.
+### 2.2. Render Free (`apps/api`)
 
-> **Etapa 3:** el frontend pasó a `apps/web`. Para compilar, Vercel debe compilar con Root Directory `apps/web` e incluir archivos fuera de ese directorio. Render puede seguir en la raíz con `npm ci --include=dev && npm run build` y `npm start`, y conviene usar `/health/live` como comprobación de salud. Detalle en [ETAPA_03 §9](../migracion/ETAPA_03_PREPARACION_SEPARACION.md#9-impacto-sobre-vercel-y-render).
-
-### Render: servicio Radar
-
-NO DESPLEGADO. El servicio previsto no existe con el nombre documentado (404 el 2026-11-23). Configuración exacta, activación, comprobaciones y reversión en el [cierre de la etapa 4](../migracion/ETAPA_04_CIERRE_VALIDACION_RADAR.md) y en [Operación de Radar §6](../migracion/ETAPA_05_OPERACION_RADAR.md). Con un plan que suspende por inactividad, el arranque en frío supera el límite máximo del proxy (30 s): **no debe activarse el proxy en esas condiciones**.
-
-### Render: servicio Feed
-
-NO DESPLEGADO. `apps/feed` nunca se ha desplegado y no tiene dominio asignado. En producción el Feed se atiende dentro de la API (`FEED_MODE=local`, valor por defecto). La configuración candidata, las variables y los avisos previos al despliegue están en [Configuración y entornos · Servicio Feed](02-configuracion-y-entornos.md#servicio-feed).
-
-Tres condiciones que deben cumplirse antes de desplegarlo, además del presupuesto:
-
-| Condición | Por qué |
-|---|---|
-| Plan **sin suspensión por inactividad** | El arranque en frío supera el máximo configurable de `FEED_PROXY_TIMEOUT_MS` (30 s) y produciría 504 sistemáticos |
-| Límite de conexiones del plan de PostgreSQL confirmado | El presupuesto conjunto pasa a 30 conexiones (API 20 + Feed 10) |
-| Pooler en **Session mode**, no *Transaction mode* | El modo de transacción es incompatible con las consultas preparadas con nombre que usa el repositorio |
-
-El orden es estricto: **Feed se despliega y se activa solo después de que Radar complete su periodo de observación** ([ADR-011](../06-decisiones-arquitectonicas/ADR-011-cierre-de-la-migracion-y-alcance-final.md)).
-
-### Render: API
-
-| Aspecto | Valor | Estado |
+| Aspecto | Valor verificado | Evidencia (`2026-12-14`) |
 |---|---|---|
-| Dirección pública | `https://social-unsch.onrender.com` | Verificado |
-| Servicio en ejecución | Una ruta protegida sin token respondió 401 con el formato de error de la aplicación | Verificado |
-| Versión desplegada | Incluye el módulo de catálogos, incorporado en la etapa 2 | Verificado: `GET /api/v1/catalogs` respondió 200 con datos. No se pudo determinar el commit exacto |
-| Suspensión por inactividad | La primera respuesta tardó unos 32 segundos; las siguientes, alrededor de 1 segundo | Inferencia a partir de la latencia |
-| CORS hacia el dominio de Vercel | Permitido | Verificado el 2026-10-10 |
-| Mecanismo de despliegue, rama, comandos, región, tipo de instancia, versión de Node | — | Pendiente de verificación |
+| URL base | `https://social-unsch.onrender.com` | TLS 1.3 (`Google Trust Services WE1`) |
+| Salud en vivo y disponibilidad | `/health/live` → `200` (`27,3 s` en arranque en frío inicial) · `/health/ready` → `200` en `509 ms` (`database: up`, `radar: up`) | Sonda de solo lectura |
+| CORS con dominio oficial | `OPTIONS /api/v1/catalogs` con `Origin: https://www.socialunsch.me` → `204` (`access-control-allow-origin: https://www.socialunsch.me`); orígenes no autorizados rechazados | `verify-dns-cdn-readonly.js` |
+| Versión actualmente desplegada frente a rama candidata | Render ejecuta actualmente el commit `2577b8a` (`56` rutas / `71` operaciones en `/api/openapi.json`; `/health/cache` devuelve `404` antes del merge). Al fusionar la rama `feat/final-academic-release-social-unsch` en `main`, pasará automáticamente a **`57` rutas / `72` operaciones** con `GET /health/cache` activo | Comparación directa entre producción y [`docs/api/openapi.json`](../api/openapi.json) |
+| Configuración declarativa | [`render.yaml`](../../render.yaml) (`NODE_VERSION=20.14.0`, `RADAR_MODE=local`, `FEED_MODE=local`, `DB_POOL_MAX=15`, `TRUST_PROXY=1`) | Versionado en raíz del monorepo |
 
-Un informe previo sin seguimiento en Git menciona la región de Virginia y una versión fijada de Node; no se pudo confirmar.
+### 2.3. Servicios de datos gestionados y GitHub Actions
 
-### PostgreSQL
-
-| Aspecto | Valor | Estado |
+| Servicio | Rol en producción | Estado verificado |
 |---|---|---|
-| La API tiene una base accesible | `GET /catalogs` devolvió facultades y escuelas; un inicio de sesión con un correo inexistente devolvió 401 y no 500 | Verificado |
-| Esquema de la etapa 2 aplicado | La consulta de catálogos funciona, lo que exige las tablas de catálogo con datos | Verificado para esas tablas. No se pudo comprobar la tabla `schema_migrations` ni el índice `uq_active_carpooling_request` |
-| Proveedor: Supabase | Indicado en los informes de [migracion/](../migracion/ETAPA_01_LINEA_BASE.md) | Pendiente de verificación |
-| Modo de conexión, TLS, copias de seguridad | — | Pendiente de verificación |
+| **Supabase PostgreSQL Free** | Base relacional (`001`..`010` activas en prod; migración aditiva `011_feed_scalability_index.sql` lista para aplicarse al fusionar el PR) | `database: up` en `/health/ready` y lectura real de `/api/v1/catalogs` |
+| **Supabase Storage Free** | Buckets privados `social-unsch-media` y `social-unsch-wiki` gobernados por `service_role` | Implementado y validado E2E contra `supabase/storage-api` |
+| **Upstash Redis Free** | Estado efímero de Campus Radar (`TTL 15 min`) + caché Cache-Aside de catálogos (`TTL 300 s`) | `radar: up` en `/health/ready` |
+| **GitHub Actions** | Flujo [`ci.yml`](../../.github/workflows/ci.yml) de **5 trabajos** (`verify`, `test-real` con backup cifrado, `e2e-http`, `e2e-accounts`, `browser-e2e` con 16 trayectos Chromium) + [`k6-load.yml`](../../.github/workflows/k6-load.yml) manual | Versionado y verificado |
 
-Cambio respecto al informe de la etapa 1: el 2026-10-10 el inicio de sesión devolvía 500, compatible con una base inaccesible. El 2026-10-12 respondió correctamente. No se sabe qué acción lo resolvió.
+---
 
-### Redis
+## 3. Límites operativos inherentes a la capa gratuita y respaldos (`P-31`)
 
-| Aspecto | Valor | Estado |
-|---|---|---|
-| Proveedor: Upstash | Indicado en los informes previos, que mostraban el recurso como eliminado | Pendiente de verificación |
-| Disponibilidad para la API | `/health/ready` informó `radar: up` el 2026-10-30; en modo local equivale a un `PING` correcto | **Verificado de forma indirecta** |
+1. **Suspensión por inactividad en Render Free:** Tras minutos sin tráfico, la primera solicitud tarda `~27–50 s` en despertar el contenedor. Por restricción ética y técnica del proyecto **no se utilizan mecanismos artificiales de *keep-alive***.
+2. **Servicios extraídos no desplegados por separado (`apps/radar` y `apps/feed`):** Mantenerlos embebidos en `apps/api` evita timeouts `504` por arranques en frío encadenados y preserva las `750 h/mes` gratuitas ([ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)).
+3. **Respaldos cifrados y restauración verificada (`P-31`):** [`scripts/backup-postgres.js`](../../scripts/backup-postgres.js) genera volcados comprimidos y cifrados con **`AES-256-GCM`** (`SUNSCHBK`), [`scripts/test-backup-restore.js`](../../scripts/test-backup-restore.js) valida automáticamente su restauración íntegra (11 migraciones) en cada ejecución de CI, y [`scripts/register-local-backup-task.ps1`](../../scripts/register-local-backup-task.ps1) provee la programación diaria local segura sin publicar jamás datos de producción en GitHub.
 
-Falta probar un voto real con una cuenta, lo que escribiría datos en producción. Si `REDIS_URL` falla, las rutas del radar fallan y el resto de la API sigue funcionando.
-
-### GitHub
-
-| Aspecto | Valor | Estado |
-|---|---|---|
-| Visibilidad | Repositorio público | Verificado |
-| Rama por defecto | `main` | Verificado |
-| Integración continua | [ci.yml](../../.github/workflows/ci.yml) en `main`: `verify` correcto y `test-real` fallido | Verificado |
-| Protección de rama | — | Pendiente de verificación |
-
-## Resumen
-
-| Pieza | ¿Hay evidencia de que opera en producción? |
-|---|---|
-| Aplicación web | Sí |
-| API | Sí |
-| PostgreSQL | Sí, de forma indirecta a través de la API |
-| Redis | Sí, de forma indirecta a través de `/health/ready` |
-| Servicio Radar | **No: no está desplegado** |
-| Migraciones aplicadas por completo | Parcial |
-
-## Límites de estas plataformas
-
-Los informes previos indican que se usan planes gratuitos; no se confirmó. Con independencia del plan, conviene no dar por garantizado:
-
-- **Disponibilidad continua.** Un servicio que se suspende por inactividad tarda decenas de segundos en la primera respuesta.
-- **Persistencia indefinida.** Los servicios de datos gratuitos suelen pausarse o eliminarse tras un periodo sin uso. El proyecto ya lo experimentó, según el informe de la etapa 1.
-- **Copias de seguridad.** No hay ningún procedimiento de respaldo versionado.
-
-Las condiciones exactas dependen de cada proveedor y cambian con el tiempo: deben consultarse en su documentación vigente antes de tomar decisiones.
-
-## Entorno local
-
-Lo único reproducible desde el repositorio es el entorno de desarrollo: [docker-compose.yml](../../docker-compose.yml) levanta PostgreSQL 15 y Redis 7 en los puertos 5432 y 6379; la aplicación se ejecuta con los comandos de [Proceso de entrega](03-proceso-de-entrega.md).
-
-## Comprobaciones que requieren al propietario
-
-| Plataforma | Qué confirmar |
-|---|---|
-| Vercel | Comando de compilación, directorio raíz (debe ser `apps/web` desde la etapa 3), valor de `NEXT_PUBLIC_API_URL`, comportamiento de las vistas previas |
-| Render | Rama, despliegue automático, comandos de compilación y arranque (compatibles con workspaces desde la etapa 3), versión de Node, tipo de instancia, variables definidas, ruta de comprobación de salud |
-| Supabase | Que es el proveedor en uso, estado del proyecto, modo de conexión disponible para migraciones, copias de seguridad |
-| Upstash | Existencia y estado del recurso, y que `REDIS_URL` en Render apunta a él |
+Ver también: [Dominio, DNS, HTTPS y CDN](05-dominio-dns-cdn.md) · [Configuración y entornos](02-configuracion-y-entornos.md) · [Proceso de entrega](03-proceso-de-entrega.md) · [Observabilidad y recuperación](04-observabilidad-y-recuperacion.md)
 
 [← Índice](../README.md)

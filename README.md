@@ -8,7 +8,7 @@
 
 [![Producción Web](https://img.shields.io/badge/Web_en_Vivo-socialunsch.me-5C0000?style=for-the-badge)](https://www.socialunsch.me)
 [![Swagger API](https://img.shields.io/badge/OpenAPI_3.0-57_rutas_%C2%B7_72_ops-001586?style=for-the-badge)](https://social-unsch.onrender.com/api/docs)
-[![Pruebas](https://img.shields.io/badge/Pruebas-886_en_verde_(82_suites)-1f7a3f?style=for-the-badge)](#calidad-pruebas-y-evidencias-verificables)
+[![Pruebas](https://img.shields.io/badge/Pruebas-909_en_verde_(85_suites)-1f7a3f?style=for-the-badge)](#calidad-pruebas-y-evidencias-verificables)
 [![Cobertura](https://img.shields.io/badge/Cobertura_API-%E2%89%A5_90%25_(4_ejes)-2ea44f?style=for-the-badge)](#calidad-pruebas-y-evidencias-verificables)
 [![Presupuesto](https://img.shields.io/badge/Operaci%C3%B3n-%240_USD_%2F_mes-A6665C?style=for-the-badge)](#arquitectura-y-decisiones-de-ingenier%C3%ADa)
 
@@ -209,6 +209,7 @@ npm run test:e2e
 npm run test:e2e:feed
 npm run test:e2e:accounts
 npm run test:browser
+npm run test:browser:accounts
 npm run test:backup
 
 # Campañas aisladas de carga (k6) y escalabilidad SQL (EXPLAIN ANALYZE hasta 200k filas)
@@ -218,37 +219,41 @@ npm run db:scalability
 
 ### Resumen verificado de suites automatizadas
 
-Ejecución completa sobre pila local aislada (Windows 11 / i5-12450H / Docker): **82 suites y 886 pruebas en verde**, `0` infracciones de límites y `57` rutas OpenAPI sincronizadas:
+Ejecución completa sobre pila local aislada (`2026-12-14`, Windows 11 / i5-12450H / Docker): **85 suites y 909 pruebas en verde**, `0` infracciones de límites y `57` rutas OpenAPI sincronizadas ([evidencia JSON](docs/09-entrega-final/evidencias/resultados-pruebas-2026-12-14.json)):
 
 | Suite | Comando | Suites | Pruebas |
 |---|---|---:|---:|
 | Dominio de Radar (`@social-unsch/radar-domain`) | `npm run test:coverage` | 2 | 14 |
 | Dominio de Feed (`@social-unsch/feed-domain`) | `npm run test:coverage` | 4 | 79 |
-| API principal (unitarias, integración, contratos, OpenAPI, WS) | `npm run test:coverage` | 43 | 557 |
+| API principal (unitarias, integración, contratos, OpenAPI, caché, WS) | `npm run test:coverage` | 43 | 564 |
 | Servicio independiente Radar (`apps/radar`) | `npm run test:coverage` | 12 | 66 |
 | Servicio independiente Feed (`apps/feed`) | `npm run test:coverage` | 5 | 59 |
 | Componentes frontend (`apps/web`, Testing Library) | `npm run test:web` | 3 | 20 |
-| API con PostgreSQL y Redis reales | `npm run test:real` | 6 | 40 |
-| Pool de Feed con PostgreSQL real | `npm run test:real:feed` | 1 | 3 |
-| E2E HTTP de Radar (local y proxy) | `npm run test:e2e` | 1 | 14 |
+| API con PostgreSQL 15 y Redis 7 reales | `npm run test:real` | 7 | 43 |
+| Pool de Feed con PostgreSQL 15 real | `npm run test:real:feed` | 1 | 3 |
+| E2E HTTP de Radar (local, proxy y resiliencia) | `npm run test:e2e` | 1 | 14 |
 | E2E HTTP de Feed y matriz de modos | `npm run test:e2e:feed` | 1 | 16 |
-| E2E multiusuario (dos cuentas + Supabase Storage real) | `npm run test:e2e:accounts` | 1 | 7 |
-| Trayectos críticos en navegador Chromium | `npm run test:browser` | 1 | 4 |
+| E2E HTTP multiusuario (dos cuentas + Supabase Storage real) | `npm run test:e2e:accounts` | 1 | 7 |
+| Trayectos críticos base en navegador Chromium | `npm run test:browser` | 1 | 4 |
+| E2E multi-cuenta en navegador Chromium (3 cuentas + Storage + WS) | `npm run test:browser:accounts` | 1 | 12 |
 | Reglas de límites arquitectónicos | `npm run test:boundaries` | 1 | 5 |
 | Sonda operativa y cálculo de percentiles | `npm run test:operations` | 1 | 2 |
-| **Total** | | **82** | **886** |
+| Respaldo cifrado AES-256-GCM y restauración (11 migraciones) | `npm run test:backup` | 1 | 1 |
+| **Total** | | **85** | **909** |
 
 ---
 
 ## Mapa de documentación
 
+* **Entrega académica final (16 criterios IS-488):** [`docs/09-entrega-final/README.md`](docs/09-entrega-final/README.md) — [Matriz oficial de los 16 criterios](docs/09-entrega-final/02-matriz-de-evaluacion.md) · [Arquitectura C4 y 10 secuencias](docs/09-entrega-final/03-arquitectura-final.md) · [Especificaciones `SDD-01`..`SDD-11`](docs/03-diseño-de-software/07-especificacion-sdd.md) · [Guion de sustentación](docs/09-entrega-final/12-guion-sustentacion.md) · [28 preguntas y respuestas de defensa](docs/09-entrega-final/13-preguntas-y-respuestas.md).
 * **Índice general de ingeniería:** [`docs/README.md`](docs/README.md) — análisis de requisitos, atributos de calidad, patrones de diseño, SDD y **Modelo C4 (niveles 1 a 4)**.
 * **Funcionalidades multiusuario y operación:**
-  * [Protocolo WebSocket del Chat (`/ws/chat`)](docs/funcionalidades/PROTOCOLO_WEBSOCKET_CHAT.md)
+  * [Protocolo WebSocket del Chat (`/ws/chat`)](docs/api/websocket-chat.md) · [Detalle funcional WS](docs/funcionalidades/PROTOCOLO_WEBSOCKET_CHAT.md)
   * [Almacenamiento compartido, cuotas y permisos](docs/funcionalidades/ALMACENAMIENTO_CUOTAS_Y_PERMISOS.md)
+  * [Dominio oficial, DNS, HTTPS y CDN (`socialunsch.me`)](docs/05-despliegue-y-operacion/05-dominio-dns-cdn.md)
   * [Despliegue, reversión y guía de demostración con dos cuentas](docs/funcionalidades/DESPLIEGUE_REVERSION_Y_DEMO_DOS_CUENTAS.md)
   * [Matriz de trazabilidad funcional](docs/funcionalidades/MATRIZ_TRAZABILIDAD.md)
-* **Rendimiento y escalabilidad:** [Métricas y evaluación](docs/07-evaluacion-y-evolucion/06-metricas.md) (y reportes locales de campaña k6 / `EXPLAIN ANALYZE` en `docs/08-rendimiento/`).
+* **Rendimiento y escalabilidad:** [`docs/08-rendimiento/README.md`](docs/08-rendimiento/README.md) — campañas reproducibles de [Grafana k6](docs/08-rendimiento/k6/README.md), [Caché Redis A/B](docs/08-rendimiento/cache/README.md), [PostgreSQL hasta 200 000 filas](docs/08-rendimiento/postgresql/README.md), [Backend 1 vs. 2 instancias](docs/08-rendimiento/backend/README.md) y [Laboratorio Frontend](docs/08-rendimiento/frontend/README.md).
 * **Decisiones arquitectónicas (ADR):** [ADR-008 (Radar)](docs/06-decisiones-arquitectonicas/ADR-008-extraccion-radar-servicio-independiente.md) · [ADR-010 (Feed)](docs/06-decisiones-arquitectonicas/ADR-010-extraccion-feed-servicio-independiente.md) · [ADR-011 (Alcance de cierre)](docs/06-decisiones-arquitectonicas/ADR-011-cierre-de-la-migracion-y-alcance-final.md) · [ADR-012 (Release en capa gratuita)](docs/06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md).
 * **Entregables académicos y evaluación:** [Entrega Sprint 3](docs/sprints/sprint-3/README.md) · [Mapa de despliegue](docs/05-despliegue-y-operacion/01-mapa-de-despliegue.md) · [Inventario de implementación](docs/07-evaluacion-y-evolucion/01-inventario-de-implementacion.md) · [Pendientes y evolución](docs/07-evaluacion-y-evolucion/08-pendientes.md).
 

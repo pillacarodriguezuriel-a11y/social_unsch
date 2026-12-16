@@ -1,131 +1,122 @@
-# C3 · Componentes del backend
+# C3 · Componentes del backend y la aplicación web
 
-**Pregunta:** ¿cómo se dividen internamente el contenedor «API» y el contenedor «Servicio Radar»?
-**Describe:** el código de la `main` (`b763885`). La API de producción ya incluye este código, con Radar en modo local; `apps/radar` no está desplegado.
+**Pregunta:** ¿cómo se dividen internamente el contenedor «API Modular + WebSocket», los servicios extraídos «Radar» y «Feed» y la aplicación web?
+**Describe:** el código vigente de la rama de cierre académico (`2026-12-14`), con **11 módulos de dominio** en `apps/api/src/modules/*`, **57 rutas y 72 operaciones HTTP**, servidor WebSocket `/ws/chat`, caché resiliente de catálogos y almacenamiento privado en Supabase Storage.
 
-Los componentes son agrupaciones de código dentro de un mismo proceso. Ninguno se despliega por separado.
+Los componentes son agrupaciones modulares dentro de un mismo proceso. Sus fronteras de importación se verifican automáticamente en cada compilación y en CI mediante [`scripts/check-boundaries.js`](../../scripts/check-boundaries.js).
 
-## Diagrama general de la API
+## Diagrama general de componentes de `apps/api`
 
 ```mermaid
 flowchart TB
-    WEB["Aplicación web"]
+    WEB["Aplicación web (apps/web)<br/>www.socialunsch.me"]
 
-    subgraph API["Contenedor: API, un proceso Express"]
+    subgraph API["Contenedor: API Modular + WebSocket (apps/api)"]
         direction TB
-        BOOT["Arranque y composición<br/>server, bootstrap, composition"]
-        ENT["Entrada HTTP: createApp<br/>Helmet, registro, CORS, JSON"]
-        HEALTH["Salud<br/>/health/live, /health/ready"]
-        GUARD["requireAuth"]
+        BOOT["Arranque y composición<br/>server.ts · bootstrap.ts · composition.ts"]
+        ENT["Pipeline HTTP (app.ts)<br/>Helmet · CORS · Request-ID · Rate Limit · JSON"]
+        WSS["Transporte Tiempo Real<br/>attachChatWebSocketServer (/ws/chat)<br/>ChatRealtimeHub"]
+        HEALTH["Salud y Contratos<br/>/health/live · /health/ready · /health/cache<br/>/api/openapi.json · /api/docs"]
+        GUARD["Guardas de Seguridad<br/>requireAuth (RS256) · requireTermsAccepted"]
 
-        subgraph MODS["Módulos de dominio"]
+        subgraph MODS["Módulos de Dominio Aislados (apps/api/src/modules/*)"]
             AUTH["auth"]
             USERS["users"]
             CAT["catalogs"]
-            RADAR["radar<br/>RadarModule: local o proxy"]
-            FEED["feed"]
+            RADAR["radar<br/>(local o proxy)"]
+            FEED["feed<br/>(local o proxy + extras)"]
             MATCH["matchmaking"]
+            CHAT["chat"]
+            MKT["marketplace"]
+            WIKI["wiki"]
             CARP["carpooling"]
+            MEDIA["media"]
         end
 
-        ERR["errorMiddleware"]
-        JWT["config/jwt"]
-        DBC["config/database"]
-        RDC["config/redis"]
+        subgraph INFRA["Puertos e Infraestructura Compartida"]
+            CACHEP["CacheProvider<br/>RedisCacheProvider (Single-Flight + Circuit Breaker)"]
+            STOREP["StorageProvider<br/>SupabaseStorageProvider / MemoryStorageProvider"]
+            JWT["config/jwt (RS256)"]
+            DBC["config/database (pg.Pool max=15)"]
+            RDC["config/redis (ioredis)"]
+            ERR["errorMiddleware (AppError / Zod)"]
+        end
     end
 
     PG[("PostgreSQL")]
+    ST[("Supabase Storage")]
     RD[("Redis")]
-    RSV["Servicio Radar"]
+    RSV["Servicio Radar (apps/radar)"]
+    FSV["Servicio Feed (apps/feed)"]
 
-    BOOT -- "crea y monta" --> ENT
-    BOOT -- "crea e inyecta el cliente" --> RDC
-    WEB --> ENT
+    BOOT --> ENT & WSS & RDC & CACHEP & STOREP
+    WEB -- "HTTPS REST" --> ENT
+    WEB -- "WSS /ws/chat" --> WSS
     ENT --> HEALTH
     ENT --> AUTH & CAT
     ENT --> GUARD
-    GUARD --> USERS & FEED & MATCH & CARP
-    GUARD --> JWT
-    AUTH --> JWT
-    AUTH & USERS & CAT & FEED & MATCH & CARP --> DBC
-    ENT --> RADAR
-    RDC -. "inyectado en modo local" .-> RADAR
-    RADAR -. "modo proxy" .-> RSV
+    GUARD --> USERS & RADAR & FEED & MATCH & CHAT & MKT & WIKI & CARP & MEDIA
+    WSS --> JWT & CHAT
+    GUARD & AUTH --> JWT
+    CAT --> CACHEP --> RDC
+    CAT --> DBC
+    RADAR --> RDC
+    RADAR -. "RADAR_MODE=proxy" .-> RSV
+    FEED -. "FEED_MODE=proxy" .-> FSV
+    AUTH & USERS & FEED & MATCH & CHAT & MKT & WIKI & CARP & MEDIA --> DBC
+    MEDIA & WIKI --> STOREP --> ST
     MODS --> ERR
     DBC --> PG
     RDC --> RD
 ```
 
-Lectura:
+Lectura arquitectónica:
 
-- `auth` y `catalogs` reciben solicitudes sin `requireAuth`. En `auth`, solo `profile-me` lo usa.
-- `radar` verifica el token dentro de sus propias rutas en modo local. En modo proxy la API **no** lo verifica: lo hace el servicio Radar.
-- No hay flechas entre módulos: `scripts/check-boundaries.js` lo impide.
+- **Cero importaciones cruzadas entre módulos de `apps/api/src/modules/*`:** la regla `modulos-aislados` de `scripts/check-boundaries.js` falla si un módulo importa directamente archivos internos de otro. La coordinación ocurre mediante contratos de base de datos bien delimitados o inyección en `composition.ts`.
+- **Doble uso explícito de Redis:** `radar` lo consume como almacén primario de consenso efímero (`@social-unsch/radar-domain`), mientras que `catalogs` lo consume a través de `CacheProvider` (`catalogs.cache.ts`) con respaldo automático a PostgreSQL si Redis no está disponible.
+- **Almacenamiento desacoplado por puerto (`StorageProvider`):** `media` y `wiki` operan contra `SupabaseStorageProvider` en producción y en las suites E2E con contenedor `storage-api`, o contra `MemoryStorageProvider` en pruebas unitarias aisladas.
 
-## Componentes de la API
+## Catálogo completo de componentes de `apps/api`
 
-| Componente | Responsabilidad | Dependencias | Datos |
+| Componente | Responsabilidad principal | Rutas / Operaciones | Persistencia |
 |---|---|---|---|
-| Arranque y composición: [server.ts](../../apps/api/src/server.ts), [bootstrap.ts](../../apps/api/src/bootstrap.ts), [composition.ts](../../apps/api/src/composition.ts) | Validar configuración, crear conexiones, elegir el modo de Radar y cerrar ordenadamente | `config/*`, `RadarModule` | Conexiones |
-| Entrada HTTP: [app.ts](../../apps/api/src/app.ts) | `createApp()` compone middlewares y enrutadores sin abrir conexiones | Módulos, salud | — |
-| Salud: [health.routes.ts](../../apps/api/src/health/health.routes.ts) | Vida y disponibilidad; PostgreSQL es crítico, Radar no | Comprobaciones inyectadas | — |
-| Registro: [logging.middleware.ts](../../apps/api/src/middlewares/logging.middleware.ts) | Una línea JSON por solicitud y propagación de `x-request-id` | — | — |
-| `requireAuth`: [auth.middleware.ts](../../apps/api/src/middlewares/auth.middleware.ts) | Verificar el token y adjuntar `req.user` | `config/jwt`, `AppError` | — |
-| `auth`: [módulo](../../apps/api/src/modules/auth/auth.routes.ts) | Registro, inicio de sesión, emisión del token | `config/jwt`, `config/database`, `shared/auth/roles`, `bcrypt` | Escribe `users`; lee `professional_schools` |
-| `users`: [módulo](../../apps/api/src/modules/users/users.routes.ts) | Aceptación de términos | `requireAuth`, `config/database` | Actualiza `users` |
-| `catalogs`: [módulo](../../apps/api/src/modules/catalogs/catalogs.routes.ts) | Lectura pública de catálogos | `config/database` | Lee `faculties`, `professional_schools`, `campus_pavilions` |
-| `radar`: [módulo](../../apps/api/src/modules/radar/radar.module.ts) | Consenso del campus en modo local o reenvío en modo proxy | `@social-unsch/contracts`, Redis inyectado o servicio remoto | Claves `radar:*` en Redis |
-| `feed`: [módulo](../../apps/api/src/modules/feed/feed.module.ts) | Publicaciones. Sus reglas y su SQL viven en [`packages/feed-domain`](../../packages/feed-domain/src/index.ts), compartidos con `apps/feed` | `requireAuth`, `config/database`, `feed-domain` | Escribe `feed_posts`; lee `users` |
-| `matchmaking`: [módulo](../../apps/api/src/modules/matchmaking/matchmaking.routes.ts) | Descubrimiento, interacción y afinidad | `requireAuth`, `config/database` | Escribe `matchmaking_profiles`, `matchmaking_interactions`; lee `matchmaking_projects`, `users` |
-| `carpooling`: [módulo](../../apps/api/src/modules/carpooling/carpooling.routes.ts) | Rutas, solicitudes y confirmaciones | `requireAuth`, `config/database` | Escribe `carpooling_requests` y asientos de `carpooling_routes`; lee `users`, `professional_schools` |
-| `errorMiddleware`: [error.middleware.ts](../../apps/api/src/middlewares/error.middleware.ts) | Convertir errores en la respuesta común | `AppError`, Zod | — |
-| Compartido: [src/shared](../../apps/api/src/shared) | `AppError`, política de roles, constantes | — | — |
+| Arranque y composición (`server.ts`, `bootstrap.ts`, `composition.ts`) | Validar entorno, esperar disponibilidad acotada de Redis (`waitForRedisReady`), instanciar proveedores (`CacheProvider`, `StorageProvider`, modos `RADAR_MODE`/`FEED_MODE`), adjuntar `/ws/chat` y gestionar apagado limpio (`SIGTERM`) | — | Pool `pg` y cliente `ioredis` |
+| Salud y documentación (`health.routes.ts`, `docs/openapi.ts`) | Exponer vida, disponibilidad de dependencias críticas, telemetría agregada de caché y especificación OpenAPI 3.0.3 sincronizada con Swagger UI | `3` rutas de salud + `2` de documentación (`4` ops en OpenAPI + UI) | Sin escritura |
+| Guardas y middlewares (`auth.middleware.ts`, `terms.middleware.ts`, `rate-limit.middleware.ts`, `error.middleware.ts`) | Verificar firma RS256, exigir aceptación de términos institucionales (`403 ERR_TERMS_NOT_ACCEPTED`), limitar ráfagas por IP en memoria acotada (`10 000` entradas) y normalizar errores sin filtrar trazas | Transversal | Memoria del proceso |
+| `auth` | Registro restringido a `@unsch.edu.pe`, inicio de sesión con `bcrypt`, emisión de JWT RS256 (24 h) y consulta de perfil propio | `3` operaciones (`/auth/register`, `/auth/login`, `/auth/profile-me`) | `users`, `professional_schools` |
+| `users` | Aceptación verificable de términos (`Ley N° 29733`) con reemisión inmediata de JWT actualizado | `1` operación (`PATCH /users/accept-terms`) | `users` |
+| `catalogs` | Lectura pública de las 9 facultades, 31 escuelas y 15 pabellones mediante estrategia *Cache-Aside* + *Single-Flight* + *Circuit Breaker* | `2` operaciones (`GET /catalogs`, `GET /catalogs/schools`) | `cache:catalogs:v1:*` (Redis) + `faculties`, `professional_schools`, `campus_pavilions` (PG) |
+| `radar` | Estado de 7 nodos del campus y votación con consenso de 3 cuentas en ventana de 15 minutos (`@social-unsch/radar-domain` o proxy) | `2` operaciones (`GET /radar/status`, `POST /radar/report`) | Claves `radar:*` en Redis (sin SQL) |
+| `feed` | Publicaciones paginadas y filtrables (`@social-unsch/feed-domain`), adjuntos multimedia (hasta 4 imágenes), edición/borrado por autor, reacciones y comentarios (`feed.extras`) | `8` operaciones (`/feed*`) | `feed_posts`, `feed_post_media`, `feed_reactions`, `feed_comments` |
+| `matchmaking` | Perfil de proyectos, catálogo de habilidades con normalización Unicode, puntaje determinista de afinidad, interacciones, detección concurrente de match recíproco (`LEAST/GREATEST`) y bloqueos | `11` operaciones (`/matchmaking*`) | `matchmaking_profiles`, `matchmaking_skills`, `matchmaking_interactions`, `matchmaking_matches`, `user_blocks` |
+| `chat` + WebSocket `/ws/chat` | Conversaciones privadas 1:1 habilitadas por origen (`profile`, `matchmaking`, `marketplace`, `carpooling`), solicitudes pendientes, paginación por cursor, idempotencia `client_message_id`, lectura, bloqueo, reporte y difusión WebSocket en vivo | `11` operaciones HTTP (`/chat*`) + servidor `WS /ws/chat` | `chat_conversations`, `chat_messages`, `chat_context_links`, `chat_reports` |
+| `media` | Flujo de subida en dos fases, reserva transaccional de cuota (`25 MB`/usuario, `800 MB` global) con `pg_advisory_xact_lock`, inspección de *magic bytes* (WebP/JPEG/PNG), URLs firmadas HMAC-SHA256 y borrado protegido (`409 ERR_MEDIA_IN_USE`) | `6` operaciones (`/media*`) | `media_objects` + bucket privado `social-unsch-media` |
+| `marketplace` | Publicación de artículos con precio exacto en céntimos (`price_cents`) o modalidad trueque (`is_barter`), hasta 4 fotografías, búsqueda/filtros, cambio de estado, favoritos, reportes y apertura contextualizada de chat | `6` operaciones (`/marketplace*`) | `marketplace_items`, `marketplace_item_media`, `marketplace_reports` |
+| `wiki` | Banco cooperativo de archivos académicos con lista blanca de formatos (`<= 10 MB`), huella SHA-256 anti-duplicado, aporte (`+2` créditos) y descarga transaccional e idempotente (`-1` crédito o `0` en re-descarga; `402` sin saldo) | `7` operaciones (`/wiki*`) | `academic_files`, `file_downloads`, `wiki_credits_log`, `users.credits_balance` + bucket `social-unsch-wiki` |
+| `carpooling` | Publicación de rutas entre distritos de Ayacucho y el campus con validación de zona horaria, reserva transaccional con bloqueo pesimista `SELECT ... FOR UPDATE`, confirmación, rechazo, cancelación con devolución de asiento y cierre | `11` operaciones (`/carpooling*`) | `carpooling_routes`, `carpooling_requests` |
 
-## Entradas y salidas por módulo
+> **Total exacto en OpenAPI (`docs/api/openapi.json`):** **57 rutas y 72 operaciones HTTP** verificadas por `npm run openapi:validate`, más el canal en tiempo real `WS /ws/chat` documentado en [`docs/api/websocket-chat.md`](../api/websocket-chat.md).
 
-Todas las rutas llevan el prefijo `/api/v1`.
+## Diagrama del servicio independiente Radar (`apps/radar`)
 
-| Componente | Entradas | Salidas | Redis |
-|---|---|---|---|
-| `auth` | `POST /auth/register`, `POST /auth/login`, `GET /auth/profile-me` | Cuenta creada; token de 24 h y datos del usuario | No |
-| `users` | `PATCH /users/accept-terms` | Confirmación | No |
-| `catalogs` | `GET /catalogs`, `GET /catalogs/schools` | Facultades, escuelas y pabellones con IDs reales | No |
-| `radar` | `GET /radar/status`, `POST /radar/report` | Estado de siete nodos; resultado del voto | Sí, en modo local |
-| `feed` | `GET /feed`, `POST /feed` | Publicaciones con autor; publicación creada | No |
-| `matchmaking` | `POST /matchmaking/score`, `GET /matchmaking/profiles`, `POST /matchmaking/interact` | Afinidad, perfiles anónimos, estado de la interacción y contacto al coincidir | No |
-| `carpooling` | `GET /carpooling`, `POST /carpooling/:route_id/request`, `PATCH /carpooling/:route_id/confirm` | Rutas, solicitud creada, contactos al confirmar | No |
-
-## Estructura interna de un módulo
-
-Cinco módulos repiten esta estructura. `catalogs` tiene solo rutas y controlador, y su controlador consulta el pool directamente. `radar` la conserva, pero recibe sus dependencias por constructor.
-
-```mermaid
-flowchart LR
-    RT["routes"] --> CT["controller<br/>entrada y salida HTTP"]
-    CT --> SV["service<br/>reglas de negocio"]
-    SV --> RP["repository<br/>SQL o Redis"]
-    RP --> ST[("Almacén")]
-    SV -. "lanza" .-> AE["AppError"]
-```
-
-## Diagrama del servicio Radar
-
-**Estado: IMPLEMENTADO PARCIALMENTE.** Código en `main`, sin desplegar.
+**Estado:** implementado, consolidado sobre `@social-unsch/radar-domain` y verificado en CI/E2E; despliegue independiente en Render Free diferido por [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md).
 
 ```mermaid
 flowchart TB
-    PX["Proxy de la API o cliente directo"]
+    PX["Proxy HTTP de apps/api"]
 
-    subgraph RS["Contenedor: Servicio Radar, apps/radar"]
-        BOOTR["server.ts<br/>configuración y cierre ordenado"]
-        APPR["createRadarApp<br/>Helmet, CORS, JSON, registro"]
-        HR["Salud<br/>/health/live, /health/ready"]
-        GR["createRadarAuthGuard<br/>solo clave pública"]
+    subgraph RS["Contenedor: Servicio Radar (apps/radar)"]
+        BOOTR["server.ts + env.ts"]
+        APPR["createRadarApp (Helmet, CORS, JSON, Request-ID)"]
+        HR["Salud (/health/live, /health/ready)"]
+        GR["createRadarAuthGuard (Clave pública RS256)"]
         CR["RadarController"]
+    end
+
+    subgraph RDOM["Paquete puro: packages/radar-domain"]
         SR["RadarService"]
-        PR["RadarStore, puerto"]
-        RR["RadarRepository, adaptador"]
-        ER["errorMiddleware"]
+        PR["RadarStore (Puerto)"]
+        RR["RadarRepository (Pipeline + Script Lua)"]
     end
 
     RD[("Redis")]
@@ -133,48 +124,37 @@ flowchart TB
 
     BOOTR --> APPR
     PX --> APPR
-    APPR --> HR
+    APPR --> HR --> RD
     APPR --> GR --> CR --> SR --> PR
     RR -. "implementa" .-> PR
     RR --> RD
-    HR --> RD
-    SR -. "valores permitidos" .-> CTR
-    CR -.-> ER
+    SR -. "contratos Zod" .-> CTR
 ```
 
-| Componente | Responsabilidad | Dependencias | Datos |
-|---|---|---|---|
-| [server.ts](../../apps/radar/src/server.ts), [env.ts](../../apps/radar/src/config/env.ts) | Validar configuración, arrancar y cerrar | `ioredis` | Variables de entorno |
-| [app.ts](../../apps/radar/src/app.ts) | Componer la aplicación y montar rutas en `/api/v1/radar` y en la raíz | Middlewares, módulo | — |
-| [auth.middleware.ts](../../apps/radar/src/middlewares/auth.middleware.ts) | Verificar RS256 y derivar la identidad solo del token | `jsonwebtoken` | Clave pública |
-| [radar.service.ts](../../apps/radar/src/modules/radar/radar.service.ts) | Validar nodo y estado según el contrato | `RadarStore`, contratos | — |
-| [radar.repository.ts](../../apps/radar/src/modules/radar/radar.repository.ts) | Pipeline de lectura y script Lua de voto | Cliente Redis inyectado | Claves `radar:*` |
+Nota de evolución: la duplicación histórica de la lógica de Radar señalada en revisiones tempranas (`P-06`) quedó **resuelta** al extraer la única implementación de reglas y script Lua a [`packages/radar-domain`](../../packages/radar-domain/src/index.ts), consumida tanto por `apps/api` como por `apps/radar`.
 
-## Diagrama del servicio Feed
+## Diagrama del servicio independiente Feed (`apps/feed`)
 
-**Estado: IMPLEMENTADO PARCIALMENTE.** Código en `main`, sin desplegar.
-
-A diferencia de Radar, el servicio Feed **no contiene reglas propias**: las toma de `packages/feed-domain`, el mismo paquete que usa la API en modo local. Sus componentes propios son solo infraestructura: configuración, autenticación, registro y el adaptador de Express.
+**Estado:** implementado sobre `@social-unsch/feed-domain` y verificado en CI/E2E (`RADAR_MODE × FEED_MODE`); despliegue independiente diferido por [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md).
 
 ```mermaid
 flowchart TB
-    PX["Proxy de la API o cliente directo"]
+    PX["Proxy HTTP de apps/api"]
 
-    subgraph FS["Contenedor: Servicio Feed, apps/feed"]
-        BOOTF["server.ts<br/>configuración y cierre ordenado"]
-        APPF["createFeedApp<br/>Helmet, CORS, JSON, registro"]
-        HF["Salud<br/>/health/live, /health/ready"]
-        GF["createFeedAuthGuard<br/>solo clave pública"]
-        CF["FeedController<br/>adaptador de Express, ~15 líneas"]
-        POOL["createFeedPool<br/>pg.Pool, max 10"]
-        EF["errorMiddleware<br/>traduce FeedError"]
+    subgraph FS["Contenedor: Servicio Feed (apps/feed)"]
+        BOOTF["server.ts + env.ts"]
+        APPF["createFeedApp (Helmet, CORS, JSON, Request-ID)"]
+        HF["Salud (/health/live, /health/ready)"]
+        GF["createFeedAuthGuard (Clave pública RS256)"]
+        CF["FeedController"]
+        POOL["createFeedPool (pg.Pool max=10)"]
     end
 
-    subgraph DOM["Paquete: packages/feed-domain, sin dependencias de ejecución"]
-        HH["FeedHttpHandlers<br/>validación y cuerpos"]
-        SF["FeedService<br/>longitud, saneado XSS, paginación"]
+    subgraph DOM["Paquete puro: packages/feed-domain"]
+        HH["FeedHttpHandlers"]
+        SF["FeedService (Sanitización XSS y paginación)"]
         PF["IFeedRepository · IAuthorMetaReader · SqlQueryable"]
-        RF["PgFeedRepository · PgAuthorMetaAdapter<br/>el SQL"]
+        RF["PgFeedRepository · PgAuthorMetaAdapter"]
     end
 
     PG[("PostgreSQL compartido")]
@@ -182,61 +162,24 @@ flowchart TB
 
     BOOTF --> APPF
     PX --> APPF
-    APPF --> HF
+    APPF --> HF --> PG
     APPF --> GF --> CF --> HH --> SF --> PF
     RF -. "implementa" .-> PF
     POOL -. "satisface SqlQueryable" .-> RF
     RF --> PG
-    HF --> PG
-    CF -.-> EF
-    HH -. "formato de respuesta" .-> CTR
+    HH -. "contratos Zod" .-> CTR
 ```
 
-| Componente | Responsabilidad | Dependencias | Datos |
-|---|---|---|---|
-| [server.ts](../../apps/feed/src/server.ts), [env.ts](../../apps/feed/src/config/env.ts) | Validar configuración, arrancar y cerrar sin perder peticiones en vuelo | `pg` | Variables de entorno; nunca imprime valores |
-| [app.ts](../../apps/feed/src/app.ts) | Componer la aplicación y montar `/api/v1/feed` y la salud | Middlewares, módulo | — |
-| [auth.middleware.ts](../../apps/feed/src/middlewares/auth.middleware.ts) | Verificar RS256 y derivar la identidad **solo** del token | `jsonwebtoken` | Clave pública. **No acepta `x-user-id` ni otra cabecera de identidad** |
-| [database.ts](../../apps/feed/src/config/database.ts) | Pool propio con manejador del evento `error` | `pg` | 10 conexiones, timeout de 5 s |
-| [feed.module.ts](../../apps/feed/src/modules/feed/feed.module.ts) | Punto de composición: fija el prefijo `feed-svc` de consultas preparadas | `feed-domain` | — |
-| [feed.controller.ts](../../apps/feed/src/modules/feed/feed.controller.ts) | Traducir entre Express y el dominio; resolver `req.user.userId` | `feed-domain` | — |
-| [packages/feed-domain](../../packages/feed-domain/src/index.ts) | Reglas, validación HTTP y SQL, **compartidas con la API** | Ninguna de ejecución | Tablas `feed_posts` y lectura de `users` |
+## Componentes principales de la aplicación web (`apps/web`)
 
-La única diferencia funcional frente al modo local de la API es de dónde sale el identificador del usuario, porque cada proceso verifica el token con su propio middleware. Todo lo demás es el mismo código.
-
-## Dependencias problemáticas
-
-Las importaciones de código están controladas. Los acoplamientos reales son estos:
-
-```mermaid
-flowchart LR
-    AUTH["auth"] == "escribe" ==> U[("tabla users")]
-    USERS["users"] == "escribe" ==> U
-    FEED["feed"] -- "lee" --> U
-    MATCH["matchmaking"] -- "lee" --> U
-    CARP["carpooling"] -- "lee, dentro de una transacción" --> U
-```
-
-| Dependencia | Efecto | Etapa |
+| Componente / Módulo | Responsabilidad | Ubicación |
 |---|---|---|
-| `users` escrita por dos módulos y leída con `JOIN` por tres más | Principal obstáculo para extraer Identidad y Comunidad | 5 |
-| `carpooling` lee contactos dentro de la transacción de confirmación | Esa transacción no puede repartirse entre servicios sin rediseño | 6 |
-| Lógica de Radar duplicada en `apps/api` y `apps/radar` | Dos implementaciones que deben mantenerse iguales hasta retirar la local | 4 |
-| Una sola `DATABASE_URL` | Todos los módulos pueden leer todas las tablas | 5 |
-| Clases creadas con `new` en todos los módulos salvo `radar` | No se puede sustituir el almacén sin tocar el servicio | Al extraer cada uno |
-
-Análisis completo en [Componentes y dependencias](../02-arquitectura-software/componentes-arquitectonicos.md).
-
-## Componentes de la aplicación web
-
-No se elabora un nivel 3 completo del frontend. Sus piezas relevantes para la arquitectura son:
-
-| Componente | Responsabilidad | Archivo |
-|---|---|---|
-| Cliente HTTP | Añadir el token y tratar el 401 | [api.ts](../../apps/web/app/lib/api.ts) |
-| Catálogos | Cargar y validar IDs reales | [catalogs.ts](../../apps/web/app/lib/catalogs.ts), [useCatalogs.ts](../../apps/web/app/lib/useCatalogs.ts) |
-| Guarda de ruta | Aviso de términos | [RouteGuard.tsx](../../apps/web/components/ui/RouteGuard.tsx) |
-| Disposición del panel | Redirigir al inicio de sesión si no hay token | [layout.tsx](../../apps/web/app/%28dashboard%29/layout.tsx) |
+| Cliente HTTP y sesión | Inyectar JWT Bearer, manejar errores de dominio y redirección ante `401` | [`apps/web/app/lib/api.ts`](../../apps/web/app/lib/api.ts) |
+| Optimizador de imágenes en navegador | Redimensionar (`<= 1600 px`) y comprimir fotografías a **WebP** (`Canvas.toBlob`) antes de subir a la API | [`apps/web/app/lib/image-optimizer.ts`](../../apps/web/app/lib/image-optimizer.ts), [`media-upload.ts`](../../apps/web/app/lib/media-upload.ts) |
+| Catálogos institucionales | Cargar facultades y escuelas reales validando selección antes de enviar formularios | [`apps/web/app/lib/catalogs.ts`](../../apps/web/app/lib/catalogs.ts), [`useCatalogs.ts`](../../apps/web/app/lib/useCatalogs.ts) |
+| Cliente de Chat y WebSocket | Gestionar reconexión `/ws/chat`, deduplicación por `client_message_id`, cursores y estados de lectura | [`apps/web/app/(dashboard)/chat/page.tsx`](../../apps/web/app/%28dashboard%29/chat/page.tsx) |
+| Guardas de ruta y disposición responsiva | Verificar sesión, bloqueo de términos (`RouteGuard`), navegación móvil/escritorio y panel derecho fijo (`CampusRadar`) | [`RouteGuard.tsx`](../../apps/web/components/ui/RouteGuard.tsx), [`CampusRadar.tsx`](../../apps/web/components/ui/CampusRadar.tsx), [`layout.tsx`](../../apps/web/app/%28dashboard%29/layout.tsx) |
+| Aviso honesto de prototipos | Etiquetar explícitamente las 3 pantallas fuera del alcance de backend (`/moderation`, `/jobs`, `/settings`) | [`PrototypeNotice.tsx`](../../apps/web/components/ui/PrototypeNotice.tsx) |
 
 **Nivel anterior:** [C2 · Contenedores actuales](Nivel2-DiagramadeContenedores.md) · **Siguiente nivel:** [C4 · Código y secuencias](Nivel4-DiagramadeCodigo.md)
 
