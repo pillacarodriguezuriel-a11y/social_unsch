@@ -258,8 +258,16 @@ export default function JobsPage() {
     return (
       <div
         key={job.id}
+        role="button"
+        tabIndex={0}
         onClick={() => setSelected(job)}
-        className={`bg-white border rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer group text-left flex flex-col gap-3 ${
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            setSelected(job);
+          }
+        }}
+        className={`bg-white border rounded-2xl p-4 shadow-sm hover:shadow-md transition-all cursor-pointer group text-left flex flex-col gap-3 focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 ${
           job.is_featured ? 'border-primary/25 ring-1 ring-primary/10' : 'border-secondary/15 hover:border-primary/20'
         }`}
       >
@@ -368,6 +376,7 @@ export default function JobsPage() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-neutral-gray/50" />
           <input
             type="text"
+            aria-label="Buscar oferta laboral"
             placeholder="Buscar por puesto o empresa..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -379,6 +388,7 @@ export default function JobsPage() {
         <div className="relative flex items-center gap-1.5">
           <Filter className="w-4 h-4 text-neutral-gray/50 flex-shrink-0" />
           <select
+            aria-label="Filtrar por modalidad"
             value={typeFilter}
             onChange={(e) => setTypeFilter(e.target.value as JobType)}
             className="bg-surface border border-secondary/15 rounded-xl px-3 py-2.5 text-xs font-bold text-primary outline-none focus:border-primary/50 cursor-pointer appearance-none pr-6"
@@ -394,6 +404,7 @@ export default function JobsPage() {
 
         {/* Filtro área */}
         <select
+          aria-label="Filtrar por área profesional"
           value={areaFilter}
           onChange={(e) => setAreaFilter(e.target.value as JobArea)}
           className="bg-surface border border-secondary/15 rounded-xl px-3 py-2.5 text-xs font-bold text-primary outline-none focus:border-primary/50 cursor-pointer appearance-none"
@@ -477,6 +488,9 @@ export default function JobsPage() {
           onClick={() => setSelected(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="job-modal-title"
             className="bg-white rounded-3xl shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >
@@ -487,11 +501,13 @@ export default function JobsPage() {
                   <span className={`text-[9px] font-bold px-2 py-0.5 border rounded-full w-fit ${TYPE_LABELS[selected.type].color}`}>
                     {TYPE_LABELS[selected.type].label}
                   </span>
-                  <h2 className="text-base font-black text-primary leading-snug">{selected.title}</h2>
+                  <h2 id="job-modal-title" className="text-base font-black text-primary leading-snug">{selected.title}</h2>
                   <p className="text-xs font-bold text-neutral-gray">{selected.company}</p>
                   <p className="text-[10px] text-neutral-gray/70 font-medium">{COMPANY_TYPE_LABELS[selected.company_type]}</p>
                 </div>
                 <button
+                  type="button"
+                  aria-label="Cerrar detalle de oferta"
                   onClick={() => setSelected(null)}
                   className="text-neutral-gray hover:text-primary transition-colors cursor-pointer mt-1 flex-shrink-0"
                 >

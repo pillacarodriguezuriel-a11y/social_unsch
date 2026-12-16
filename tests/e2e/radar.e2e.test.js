@@ -303,9 +303,24 @@ describe('Radar con infraestructura real', () => {
       assert.deepEqual(ready.body, { status: 'unavailable', checks: { database: 'down', radar: 'up' } });
       const radarRes = await call(apiProxy.url, STATUS, { headers: auth(userToken) });
       assert.equal(radarRes.status, 200);
+
+      // Ruta dependiente de PostgreSQL y SIN caché: debe fallar de forma controlada y rápida,
+      // no quedarse colgada esperando una conexión que no llegará.
+      const feed = await call(apiProxy.url, '/api/v1/feed', { headers: auth(userToken) });
+      assert.ok(feed.status >= 500, `el feed debía fallar con la base caída, devolvió ${feed.status}`);
+      assert.ok(feed.ms < 5000, `feed en ${feed.ms} ms`);
+
+      // Ruta CON caché: desde que existe la caché del catálogo institucional
+      // (ver docs/08-rendimiento/README.md, apartado 5), esta ruta sobrevive a la caída de
+      // PostgreSQL mientras la entrada siga viva en Redis. Antes devolvía 500.
       const catalogs = await call(apiProxy.url, '/api/v1/catalogs');
-      assertError(catalogs, 500, 'ERR_SERVER_INTERNAL_ERROR');
+      assert.equal(catalogs.status, 200, `el catálogo debía servirse desde la caché: ${JSON.stringify(catalogs.body).slice(0, 200)}`);
+      assert.ok(catalogs.body.data.schools.length > 0, 'el catálogo servido desde caché debe traer datos');
       assert.ok(catalogs.ms < 5000, `catálogos en ${catalogs.ms} ms`);
+      const saludCache = await call(apiProxy.url, '/health/cache');
+      assert.equal(saludCache.status, 200);
+      assert.equal(saludCache.body.driver, 'redis');
+      assert.ok(saludCache.body.metrics.hits > 0, 'la respuesta anterior debe contarse como acierto de caché');
     } finally {
       infra.startPostgres();
     }

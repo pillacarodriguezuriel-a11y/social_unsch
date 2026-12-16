@@ -1,0 +1,460 @@
+{
+  "generadoEn": "2026-12-10T14:16:00.756Z",
+  "herramienta": "k6.exe v2.4.0 (commit/dd9395906d, go1.26.11, windows/amd64)",
+  "git": {
+    "commit": "59d89131f319d855f55f7c8f8637cfd3851f5d80",
+    "commitCorto": "59d8913",
+    "rama": "feat/ui-sticky-radar-panel",
+    "limpio": false
+  },
+  "maquina": {
+    "plataforma": "win32 10.0.26300",
+    "arquitectura": "x64",
+    "cpuModelo": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuNucleosLogicos": 12,
+    "memoriaTotalGb": 15.63,
+    "node": "v24.11.1"
+  },
+  "configuracion": {
+    "accounts": 30,
+    "basePosts": 5000,
+    "catalogRate": 400,
+    "catalogDuration": "60s",
+    "rampVus": [
+      10,
+      25,
+      50,
+      100
+    ],
+    "rampDuration": "45s",
+    "smokeDuration": "15s"
+  },
+  "advertencias": [
+    "Ejecutada exclusivamente contra 127.0.0.1 sobre contenedores desechables. No se cargó producción.",
+    "RATE_LIMIT_ENABLED=false durante la campaña: todas las peticiones salen de una sola IP y el limitador, pensado contra abuso, mediría el limitador y no el sistema.",
+    "Los resultados son válidos para esta máquina, esta carga y esta duración; no se extrapolan a Render Free."
+  ],
+  "fases": [
+    {
+      "fase": "humo",
+      "label": "humo",
+      "exitCode": 0,
+      "umbralesCumplidos": true,
+      "salida": "\n[humo] solicitudes=75 rps=4.76\n[humo] p50=4.33ms p95=27.73ms p99=61.26ms max=61.40ms\n[humo] tasa de error=0.000%\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\humo.json",
+      "metricas": {
+        "solicitudes": 75,
+        "solicitudesPorSegundo": 4.764,
+        "tasaErrorPct": 0,
+        "tasaChecksOkPct": 100,
+        "latenciaMs": {
+          "media": 8.704,
+          "p50": 4.332,
+          "p90": 20.198,
+          "p95": 27.734,
+          "p99": 61.257,
+          "max": 61.397
+        },
+        "iteracionMsP95": 1116.957,
+        "porRuta": {}
+      }
+    },
+    {
+      "fase": "catalogos-con-cache",
+      "label": "catalogos-con-cache",
+      "exitCode": 99,
+      "umbralesCumplidos": false,
+      "salida": "time=\"2026-12-10T09:16:44-05:00\" level=warning msg=\"Insufficient VUs, reached 200 active VUs and cannot initialize more\" executor=constant-arrival-rate scenario=catalogos\n\n[catalogos-con-cache] solicitudes=21437 rps=357.27\n[catalogos-con-cache] p50=2.33ms p95=980.73ms p99=1237.99ms max=1435.11ms\n[catalogos-con-cache] tasa de error=0.000%\ntime=\"2026-12-10T09:17:42-05:00\" level=error msg=\"thresholds on metrics 'http_req_duration' have been crossed\"\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\catalogos-con-cache.json",
+      "metricas": {
+        "solicitudes": 21437,
+        "solicitudesPorSegundo": 357.27,
+        "tasaErrorPct": 0,
+        "tasaChecksOkPct": 100,
+        "latenciaMs": {
+          "media": 105.032,
+          "p50": 2.329,
+          "p90": 313.842,
+          "p95": 980.734,
+          "p99": 1237.994,
+          "max": 1435.107
+        },
+        "iteracionMsP95": 980.842,
+        "porRuta": {}
+      },
+      "recursosApi": {
+        "muestras": 54,
+        "cpuPctMedia": 27.29,
+        "cpuPctP95": 48.28,
+        "cpuPctMax": 56.17,
+        "rssMbMedia": 167.18,
+        "rssMbMax": 191.74,
+        "bucleEventosP95Ms": 16.482,
+        "bucleEventosMaxMs": 59.703
+      },
+      "conexionesPostgres": {
+        "muestras": 21,
+        "media": 0.95,
+        "maximo": 3,
+        "minimo": 0
+      },
+      "cache": {
+        "driver": "redis",
+        "enabled": true,
+        "ttlSeconds": 300,
+        "metrics": {
+          "hits": 21451,
+          "misses": 1,
+          "errors": 0,
+          "bypassed": 0,
+          "invalidations": 0,
+          "circuitOpen": false
+        }
+      }
+    },
+    {
+      "fase": "catalogos-sin-cache",
+      "label": "catalogos-sin-cache",
+      "exitCode": 99,
+      "umbralesCumplidos": false,
+      "salida": "time=\"2026-12-10T09:17:48-05:00\" level=warning msg=\"Insufficient VUs, reached 200 active VUs and cannot initialize more\" executor=constant-arrival-rate scenario=catalogos\n\n[catalogos-sin-cache] solicitudes=21822 rps=363.68\n[catalogos-sin-cache] p50=2.45ms p95=1031.08ms p99=1234.27ms max=1294.46ms\n[catalogos-sin-cache] tasa de error=0.000%\ntime=\"2026-12-10T09:18:46-05:00\" level=error msg=\"thresholds on metrics 'http_req_duration' have been crossed\"\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\catalogos-sin-cache.json",
+      "metricas": {
+        "solicitudes": 21822,
+        "solicitudesPorSegundo": 363.678,
+        "tasaErrorPct": 0,
+        "tasaChecksOkPct": 100,
+        "latenciaMs": {
+          "media": 100.068,
+          "p50": 2.446,
+          "p90": 223.492,
+          "p95": 1031.079,
+          "p99": 1234.271,
+          "max": 1294.457
+        },
+        "iteracionMsP95": 1031.079,
+        "porRuta": {}
+      },
+      "recursosApi": {
+        "muestras": 55,
+        "cpuPctMedia": 35.32,
+        "cpuPctP95": 70.29,
+        "cpuPctMax": 76.51,
+        "rssMbMedia": 126.97,
+        "rssMbMax": 133.69,
+        "bucleEventosP95Ms": 16.695,
+        "bucleEventosMaxMs": 18.383
+      },
+      "conexionesPostgres": {
+        "muestras": 21,
+        "media": 14.33,
+        "maximo": 15,
+        "minimo": 1
+      },
+      "cache": {
+        "driver": "disabled",
+        "enabled": false,
+        "ttlSeconds": 0,
+        "metrics": {
+          "hits": 0,
+          "misses": 0,
+          "errors": 0,
+          "bypassed": 21822,
+          "invalidations": 0,
+          "circuitOpen": false
+        }
+      }
+    },
+    {
+      "fase": "mezcla-10vu",
+      "usuariosVirtuales": 10,
+      "label": "mezcla-10vu",
+      "exitCode": 0,
+      "umbralesCumplidos": true,
+      "salida": "\n[mezcla-10vu] solicitudes=20694 rps=459.64\n[mezcla-10vu] p50=8.19ms p95=30.14ms p99=63.84ms max=1740.16ms\n[mezcla-10vu] tasa de error=0.014%\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\mezcla-10vu.json",
+      "metricas": {
+        "solicitudes": 20694,
+        "solicitudesPorSegundo": 459.636,
+        "tasaErrorPct": 0.014,
+        "tasaChecksOkPct": 99.986,
+        "latenciaMs": {
+          "media": 21.577,
+          "p50": 8.19,
+          "p90": 24.893,
+          "p95": 30.138,
+          "p99": 63.845,
+          "max": 1740.163
+        },
+        "iteracionMsP95": 73.966,
+        "porRuta": {
+          "feed-escritura": {
+            "p95": 21.927,
+            "media": 29.113
+          },
+          "catalogs": {
+            "p95": 12.462,
+            "media": 11.599
+          },
+          "radar-estado": {
+            "p95": 12.887,
+            "media": 12.39
+          },
+          "feed-lectura": {
+            "p95": 40.947,
+            "media": 39.943
+          }
+        }
+      },
+      "recursosApi": {
+        "muestras": 37,
+        "cpuPctMedia": 64.16,
+        "cpuPctP95": 115.33,
+        "cpuPctMax": 118.48,
+        "rssMbMedia": 195.32,
+        "rssMbMax": 235.76,
+        "bucleEventosP95Ms": 17.416,
+        "bucleEventosMaxMs": 19.268
+      },
+      "conexionesPostgres": {
+        "muestras": 16,
+        "media": 11.94,
+        "maximo": 15,
+        "minimo": 1
+      },
+      "cache": {
+        "driver": "redis",
+        "enabled": true,
+        "ttlSeconds": 300,
+        "metrics": {
+          "hits": 4900,
+          "misses": 0,
+          "errors": 3,
+          "bypassed": 1665,
+          "invalidations": 0,
+          "circuitOpen": false
+        }
+      }
+    },
+    {
+      "fase": "mezcla-25vu",
+      "usuariosVirtuales": 25,
+      "label": "mezcla-25vu",
+      "exitCode": 0,
+      "umbralesCumplidos": true,
+      "salida": "\n[mezcla-25vu] solicitudes=22093 rps=489.37\n[mezcla-25vu] p50=22.02ms p95=85.94ms p99=777.39ms max=1736.51ms\n[mezcla-25vu] tasa de error=0.000%\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\mezcla-25vu.json",
+      "metricas": {
+        "solicitudes": 22093,
+        "solicitudesPorSegundo": 489.373,
+        "tasaErrorPct": 0,
+        "tasaChecksOkPct": 100,
+        "latenciaMs": {
+          "media": 50.859,
+          "p50": 22.017,
+          "p90": 66.388,
+          "p95": 85.938,
+          "p99": 777.388,
+          "max": 1736.514
+        },
+        "iteracionMsP95": 409.452,
+        "porRuta": {
+          "radar-estado": {
+            "p95": 38.668,
+            "media": 28.473
+          },
+          "catalogs": {
+            "p95": 37.729,
+            "media": 28.605
+          },
+          "feed-escritura": {
+            "p95": 81.759,
+            "media": 48.112
+          },
+          "feed-lectura": {
+            "p95": 153.71,
+            "media": 97.026
+          }
+        }
+      },
+      "recursosApi": {
+        "muestras": 42,
+        "cpuPctMedia": 62.82,
+        "cpuPctP95": 99.95,
+        "cpuPctMax": 104.37,
+        "rssMbMedia": 162.8,
+        "rssMbMax": 190.48,
+        "bucleEventosP95Ms": 35.619,
+        "bucleEventosMaxMs": 40.698
+      },
+      "conexionesPostgres": {
+        "muestras": 16,
+        "media": 15,
+        "maximo": 15,
+        "minimo": 15
+      },
+      "cache": {
+        "driver": "redis",
+        "enabled": true,
+        "ttlSeconds": 300,
+        "metrics": {
+          "hits": 11910,
+          "misses": 0,
+          "errors": 3,
+          "bypassed": 1665,
+          "invalidations": 0,
+          "circuitOpen": false
+        }
+      }
+    },
+    {
+      "fase": "mezcla-50vu",
+      "usuariosVirtuales": 50,
+      "label": "mezcla-50vu",
+      "exitCode": 99,
+      "umbralesCumplidos": false,
+      "salida": "\n[mezcla-50vu] solicitudes=22484 rps=498.75\n[mezcla-50vu] p50=23.88ms p95=195.25ms p99=1742.63ms max=2092.08ms\n[mezcla-50vu] tasa de error=0.027%\ntime=\"2026-12-10T09:21:21-05:00\" level=error msg=\"thresholds on metrics 'http_req_duration{ruta:feed-lectura}' have been crossed\"\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\mezcla-50vu.json",
+      "metricas": {
+        "solicitudes": 22484,
+        "solicitudesPorSegundo": 498.752,
+        "tasaErrorPct": 0.027,
+        "tasaChecksOkPct": 99.973,
+        "latenciaMs": {
+          "media": 100.004,
+          "p50": 23.883,
+          "p90": 149.347,
+          "p95": 195.25,
+          "p99": 1742.627,
+          "max": 2092.075
+        },
+        "iteracionMsP95": 1630.074,
+        "porRuta": {
+          "catalogs": {
+            "p95": 34.729,
+            "media": 35.026
+          },
+          "radar-estado": {
+            "p95": 36.235,
+            "media": 31.501
+          },
+          "feed-escritura": {
+            "p95": 152.322,
+            "media": 136.683
+          },
+          "feed-lectura": {
+            "p95": 894.347,
+            "media": 232.523
+          }
+        }
+      },
+      "recursosApi": {
+        "muestras": 39,
+        "cpuPctMedia": 59.11,
+        "cpuPctP95": 98.41,
+        "cpuPctMax": 102.53,
+        "rssMbMedia": 189.57,
+        "rssMbMax": 194.75,
+        "bucleEventosP95Ms": 44.63,
+        "bucleEventosMaxMs": 1735.393
+      },
+      "conexionesPostgres": {
+        "muestras": 16,
+        "media": 15,
+        "maximo": 15,
+        "minimo": 15
+      },
+      "cache": {
+        "driver": "redis",
+        "enabled": true,
+        "ttlSeconds": 300,
+        "metrics": {
+          "hits": 19038,
+          "misses": 0,
+          "errors": 3,
+          "bypassed": 1665,
+          "invalidations": 0,
+          "circuitOpen": false
+        }
+      }
+    },
+    {
+      "fase": "mezcla-100vu",
+      "usuariosVirtuales": 100,
+      "label": "mezcla-100vu",
+      "exitCode": 99,
+      "umbralesCumplidos": false,
+      "salida": "\n[mezcla-100vu] solicitudes=23373 rps=517.97\n[mezcla-100vu] p50=24.96ms p95=1009.09ms p99=2037.13ms max=2129.17ms\n[mezcla-100vu] tasa de error=0.017%\ntime=\"2026-12-10T09:22:14-05:00\" level=error msg=\"thresholds on metrics 'http_req_duration{ruta:feed-escritura}, http_req_duration{ruta:feed-lectura}' have been crossed\"\n",
+      "archivo": "docs\\08-rendimiento\\evidencias\\k6\\mezcla-100vu.json",
+      "metricas": {
+        "solicitudes": 23373,
+        "solicitudesPorSegundo": 517.97,
+        "tasaErrorPct": 0.017,
+        "tasaChecksOkPct": 99.983,
+        "latenciaMs": {
+          "media": 192.652,
+          "p50": 24.956,
+          "p90": 396.86,
+          "p95": 1009.089,
+          "p99": 2037.132,
+          "max": 2129.17
+        },
+        "iteracionMsP95": 2061.27,
+        "porRuta": {
+          "radar-estado": {
+            "p95": 41.803,
+            "media": 26.212
+          },
+          "feed-lectura": {
+            "p95": 2027.086,
+            "media": 514.964
+          },
+          "feed-escritura": {
+            "p95": 1293.378,
+            "media": 301.709
+          },
+          "catalogs": {
+            "p95": 47.77,
+            "media": 34.107
+          }
+        }
+      },
+      "recursosApi": {
+        "muestras": 37,
+        "cpuPctMedia": 57.51,
+        "cpuPctP95": 100.89,
+        "cpuPctMax": 105.95,
+        "rssMbMedia": 194.01,
+        "rssMbMax": 198.11,
+        "bucleEventosP95Ms": 1823.474,
+        "bucleEventosMaxMs": 1854.931
+      },
+      "conexionesPostgres": {
+        "muestras": 16,
+        "media": 15,
+        "maximo": 15,
+        "minimo": 15
+      },
+      "cache": {
+        "driver": "redis",
+        "enabled": true,
+        "ttlSeconds": 300,
+        "metrics": {
+          "hits": 26375,
+          "misses": 54,
+          "errors": 3,
+          "bypassed": 1665,
+          "invalidations": 0,
+          "circuitOpen": false
+        }
+      }
+    }
+  ],
+  "arranqueEnFrioMs": 765.5,
+  "volumenBase": {
+    "cuentas": 30,
+    "publicaciones": 5000
+  },
+  "publicacionesFinales": 7938,
+  "duracionTotalSegundos": 382
+}

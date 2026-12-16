@@ -1,0 +1,625 @@
+{
+  "generadoEn": "2026-12-10T14:22:34.416Z",
+  "git": {
+    "commit": "59d89131f319d855f55f7c8f8637cfd3851f5d80",
+    "commitCorto": "59d8913",
+    "rama": "feat/ui-sticky-radar-panel"
+  },
+  "maquina": {
+    "plataforma": "win32 10.0.26300",
+    "cpuModelo": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuNucleosLogicos": 12,
+    "memoriaTotalGb": 15.63,
+    "node": "v24.11.1"
+  },
+  "configuracion": {
+    "etapas": [
+      1000,
+      10000,
+      50000,
+      200000
+    ],
+    "repeticiones": 7,
+    "cuentas": 5
+  },
+  "advertencias": [
+    "Medido sobre PostgreSQL 15 en contenedor local con parámetros por omisión; Supabase Free Nano tiene otra memoria y otro almacenamiento.",
+    "Las latencias no incluyen red ni serialización HTTP: son el costo de la consulta dentro de la base."
+  ],
+  "etapas": [
+    {
+      "publicaciones": 1000,
+      "filasReales": 1000,
+      "tamanoTablaMb": 0.38,
+      "consultas": [
+        {
+          "id": "feed-listado-sin-filtro",
+          "descripcion": "Primera página del feed sin filtros, tal como la pide la pantalla de inicio",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.371,
+            "mediana": 1.477,
+            "p95": 1.682,
+            "max": 1.682
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.083,
+            "tiempoEjecucionMs": 0.408,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 30
+          }
+        },
+        {
+          "id": "feed-listado-pagina-profunda",
+          "descripcion": "Paginación profunda (OFFSET 1000): el costo de OFFSET crece con la página pedida",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.272,
+            "mediana": 1.372,
+            "p95": 1.641,
+            "max": 1.641
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.065,
+            "tiempoEjecucionMs": 0.616,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 0,
+            "bloquesLeidosCompartidos": 30
+          }
+        },
+        {
+          "id": "feed-listado-filtrado-por-escuela",
+          "descripcion": "Feed filtrado por escuela profesional, que sí puede usar idx_feed_posts_school_created",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered(schoolId)",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.007,
+            "mediana": 1.064,
+            "p95": 1.565,
+            "max": 1.565
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.091,
+            "tiempoEjecucionMs": 0.084,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Nested Loop",
+              "Index Scan sobre feed_posts (idx_feed_posts_school_created)",
+              "Memoize",
+              "Index Scan sobre users (users_pkey)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 24
+          }
+        },
+        {
+          "id": "catalogo-escuelas",
+          "descripcion": "Catálogo de escuelas profesionales: volumen constante, candidato a caché",
+          "origen": "apps/api/src/modules/catalogs/catalogs.controller.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 0.689,
+            "mediana": 0.774,
+            "p95": 0.858,
+            "max": 0.858
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.028,
+            "tiempoEjecucionMs": 0.05,
+            "nodoRaiz": "Sort",
+            "nodos": [
+              "Sort",
+              "Seq Scan sobre professional_schools"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 31,
+            "bloquesLeidosCompartidos": 1
+          }
+        },
+        {
+          "id": "usuario-por-correo",
+          "descripcion": "Búsqueda de usuario por correo en el inicio de sesión (índice idx_users_email)",
+          "origen": "apps/api/src/modules/auth/auth.repository.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 0.564,
+            "mediana": 0.655,
+            "p95": 0.687,
+            "max": 0.687
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.028,
+            "tiempoEjecucionMs": 0.025,
+            "nodoRaiz": "Index Scan",
+            "nodos": [
+              "Index Scan sobre users (idx_users_email)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 1,
+            "bloquesLeidosCompartidos": 2
+          }
+        }
+      ]
+    },
+    {
+      "publicaciones": 10000,
+      "filasReales": 10000,
+      "tamanoTablaMb": 3.04,
+      "consultas": [
+        {
+          "id": "feed-listado-sin-filtro",
+          "descripcion": "Primera página del feed sin filtros, tal como la pide la pantalla de inicio",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 4.367,
+            "mediana": 4.525,
+            "p95": 5.105,
+            "max": 5.105
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.141,
+            "tiempoEjecucionMs": 3.916,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 287
+          }
+        },
+        {
+          "id": "feed-listado-pagina-profunda",
+          "descripcion": "Paginación profunda (OFFSET 1000): el costo de OFFSET crece con la página pedida",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 5.289,
+            "mediana": 5.573,
+            "p95": 5.8,
+            "max": 5.8
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.107,
+            "tiempoEjecucionMs": 4.669,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 287
+          }
+        },
+        {
+          "id": "feed-listado-filtrado-por-escuela",
+          "descripcion": "Feed filtrado por escuela profesional, que sí puede usar idx_feed_posts_school_created",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered(schoolId)",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.474,
+            "mediana": 1.633,
+            "p95": 1.911,
+            "max": 1.911
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.122,
+            "tiempoEjecucionMs": 0.104,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Nested Loop",
+              "Index Scan sobre feed_posts (idx_feed_posts_school_created)",
+              "Memoize",
+              "Index Scan sobre users (users_pkey)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 24
+          }
+        },
+        {
+          "id": "catalogo-escuelas",
+          "descripcion": "Catálogo de escuelas profesionales: volumen constante, candidato a caché",
+          "origen": "apps/api/src/modules/catalogs/catalogs.controller.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 0.934,
+            "mediana": 1.108,
+            "p95": 1.215,
+            "max": 1.215
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.044,
+            "tiempoEjecucionMs": 0.07,
+            "nodoRaiz": "Sort",
+            "nodos": [
+              "Sort",
+              "Seq Scan sobre professional_schools"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 31,
+            "bloquesLeidosCompartidos": 1
+          }
+        },
+        {
+          "id": "usuario-por-correo",
+          "descripcion": "Búsqueda de usuario por correo en el inicio de sesión (índice idx_users_email)",
+          "origen": "apps/api/src/modules/auth/auth.repository.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 0.946,
+            "mediana": 1.086,
+            "p95": 1.196,
+            "max": 1.196
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.054,
+            "tiempoEjecucionMs": 0.042,
+            "nodoRaiz": "Index Scan",
+            "nodos": [
+              "Index Scan sobre users (idx_users_email)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 1,
+            "bloquesLeidosCompartidos": 2
+          }
+        }
+      ]
+    },
+    {
+      "publicaciones": 50000,
+      "filasReales": 50000,
+      "tamanoTablaMb": 15.51,
+      "consultas": [
+        {
+          "id": "feed-listado-sin-filtro",
+          "descripcion": "Primera página del feed sin filtros, tal como la pide la pantalla de inicio",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 16.689,
+            "mediana": 18.025,
+            "p95": 18.686,
+            "max": 18.686
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.131,
+            "tiempoEjecucionMs": 23.715,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 1430
+          }
+        },
+        {
+          "id": "feed-listado-pagina-profunda",
+          "descripcion": "Paginación profunda (OFFSET 1000): el costo de OFFSET crece con la página pedida",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 14.48,
+            "mediana": 15.253,
+            "p95": 19.84,
+            "max": 19.84
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.11,
+            "tiempoEjecucionMs": 14.708,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Gather Merge",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 1515
+          }
+        },
+        {
+          "id": "feed-listado-filtrado-por-escuela",
+          "descripcion": "Feed filtrado por escuela profesional, que sí puede usar idx_feed_posts_school_created",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered(schoolId)",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.109,
+            "mediana": 1.34,
+            "p95": 1.48,
+            "max": 1.48
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.107,
+            "tiempoEjecucionMs": 0.104,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Nested Loop",
+              "Index Scan sobre feed_posts (idx_feed_posts_school_created)",
+              "Memoize",
+              "Index Scan sobre users (users_pkey)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 24
+          }
+        },
+        {
+          "id": "catalogo-escuelas",
+          "descripcion": "Catálogo de escuelas profesionales: volumen constante, candidato a caché",
+          "origen": "apps/api/src/modules/catalogs/catalogs.controller.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.202,
+            "mediana": 2.949,
+            "p95": 4.087,
+            "max": 4.087
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.056,
+            "tiempoEjecucionMs": 0.068,
+            "nodoRaiz": "Sort",
+            "nodos": [
+              "Sort",
+              "Seq Scan sobre professional_schools"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 31,
+            "bloquesLeidosCompartidos": 1
+          }
+        },
+        {
+          "id": "usuario-por-correo",
+          "descripcion": "Búsqueda de usuario por correo en el inicio de sesión (índice idx_users_email)",
+          "origen": "apps/api/src/modules/auth/auth.repository.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.397,
+            "mediana": 2.898,
+            "p95": 5.302,
+            "max": 5.302
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.053,
+            "tiempoEjecucionMs": 0.043,
+            "nodoRaiz": "Index Scan",
+            "nodos": [
+              "Index Scan sobre users (idx_users_email)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 1,
+            "bloquesLeidosCompartidos": 2
+          }
+        }
+      ]
+    },
+    {
+      "publicaciones": 200000,
+      "filasReales": 200000,
+      "tamanoTablaMb": 61.66,
+      "consultas": [
+        {
+          "id": "feed-listado-sin-filtro",
+          "descripcion": "Primera página del feed sin filtros, tal como la pide la pantalla de inicio",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 26.827,
+            "mediana": 27.257,
+            "p95": 27.834,
+            "max": 27.834
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.122,
+            "tiempoEjecucionMs": 31.337,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Gather Merge",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 5886
+          }
+        },
+        {
+          "id": "feed-listado-pagina-profunda",
+          "descripcion": "Paginación profunda (OFFSET 1000): el costo de OFFSET crece con la página pedida",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered()",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 27.121,
+            "mediana": 28.42,
+            "p95": 28.891,
+            "max": 28.891
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.112,
+            "tiempoEjecucionMs": 32.712,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Gather Merge",
+              "Sort",
+              "Hash Join",
+              "Seq Scan sobre feed_posts",
+              "Hash",
+              "Seq Scan sobre users"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 5886
+          }
+        },
+        {
+          "id": "feed-listado-filtrado-por-escuela",
+          "descripcion": "Feed filtrado por escuela profesional, que sí puede usar idx_feed_posts_school_created",
+          "origen": "packages/feed-domain/src/pg-feed.repository.ts → findFiltered(schoolId)",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 1.063,
+            "mediana": 1.105,
+            "p95": 1.263,
+            "max": 1.263
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.099,
+            "tiempoEjecucionMs": 0.163,
+            "nodoRaiz": "Limit",
+            "nodos": [
+              "Limit",
+              "Nested Loop",
+              "Index Scan sobre feed_posts (idx_feed_posts_school_created)",
+              "Memoize",
+              "Index Scan sobre users (users_pkey)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 20,
+            "bloquesLeidosCompartidos": 25
+          }
+        },
+        {
+          "id": "catalogo-escuelas",
+          "descripcion": "Catálogo de escuelas profesionales: volumen constante, candidato a caché",
+          "origen": "apps/api/src/modules/catalogs/catalogs.controller.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 0.572,
+            "mediana": 0.655,
+            "p95": 0.857,
+            "max": 0.857
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.023,
+            "tiempoEjecucionMs": 0.041,
+            "nodoRaiz": "Sort",
+            "nodos": [
+              "Sort",
+              "Seq Scan sobre professional_schools"
+            ],
+            "usaSeqScan": true,
+            "usaIndice": false,
+            "ordenaEnMemoria": true,
+            "filasLeidas": 31,
+            "bloquesLeidosCompartidos": 1
+          }
+        },
+        {
+          "id": "usuario-por-correo",
+          "descripcion": "Búsqueda de usuario por correo en el inicio de sesión (índice idx_users_email)",
+          "origen": "apps/api/src/modules/auth/auth.repository.ts",
+          "repeticiones": 7,
+          "latenciaMs": {
+            "min": 0.57,
+            "mediana": 0.673,
+            "p95": 0.809,
+            "max": 0.809
+          },
+          "plan": {
+            "tiempoPlanificacionMs": 0.028,
+            "tiempoEjecucionMs": 0.027,
+            "nodoRaiz": "Index Scan",
+            "nodos": [
+              "Index Scan sobre users (idx_users_email)"
+            ],
+            "usaSeqScan": false,
+            "usaIndice": true,
+            "ordenaEnMemoria": false,
+            "filasLeidas": 1,
+            "bloquesLeidosCompartidos": 2
+          }
+        }
+      ]
+    }
+  ],
+  "postgres": {
+    "version": "15.18"
+  }
+}

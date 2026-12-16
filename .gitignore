@@ -21,6 +21,11 @@ __pycache__/
 private.pem
 public.pem
 rsa_key*
+backups/
+**/accounts.json
+apps/web/.next-e2e/
+apps/web/.next-*/
+informe/
 
 # Architecture reports, Sprints, Compliance and Incident reports
 INFORME_DE_COMPLIANCE_LOCAL_Y_ELEMENTOS_FALTANTES.md

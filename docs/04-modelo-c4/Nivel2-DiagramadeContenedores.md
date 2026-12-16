@@ -1,66 +1,67 @@
 # C2 · Contenedores actuales
 
 **Pregunta:** ¿qué aplicaciones y almacenes de datos conforman SOCIAL-UNSCH?
-**Describe:** lo que opera en producción. Los servicios `apps/radar` y `apps/feed` **no están aquí** porque su código está en `main` pero no se ha desplegado, y la API sigue atendiendo ambos dominios en proceso (`RADAR_MODE=local`, `FEED_MODE=local`). El diagrama con ellos activos es el de [transición](05-contenedores-de-transicion.md).
+**Describe:** la topología real que opera en producción bajo [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md). Los servicios extraídos `apps/radar` y `apps/feed` se mantienen consolidados y verificados en CI/E2E, pero **no se despliegan como procesos remotos independientes** en Render Free (`RADAR_MODE=local`, `FEED_MODE=local`) para evitar arranques en frío encadenados y respetar el presupuesto `0,00 USD`. Su vista dedicada es [Contenedores de transición](05-contenedores-de-transicion.md).
 
-Recordatorio: «contenedor» en C4 no significa Docker. Ninguna de estas piezas se despliega hoy con Docker.
+Recordatorio: «contenedor» en C4 significa unidad desplegable o almacén de datos independiente, no contenedor Docker.
 
 ## Diagrama
 
 ```mermaid
 flowchart TB
-    USR(["Miembro de la comunidad"])
-    OPE(["Operador"])
+    USR(["Miembro de la comunidad UNSCH"])
+    OPE(["Operador / Desarrollador"])
 
-    subgraph SISTEMA["SOCIAL-UNSCH"]
-        WEB["Aplicación web<br/>Next.js 14, React 18<br/>apps/web"]
-        API["API<br/>Express 4, Node.js, TypeScript<br/>apps/api, un solo proceso<br/>Radar y Feed en modo local"]
-        MIG["Herramientas de migración<br/>scripts TypeScript con ts-node<br/>ejecución manual"]
+    subgraph SISTEMA["Sistema SOCIAL-UNSCH"]
+        WEB["Aplicación Web (apps/web)<br/>Next.js 14.2 Static + React 18 + Tailwind 4<br/>Vercel Edge CDN · www.socialunsch.me<br/>Compresión de imágenes Canvas -> WebP en cliente"]
+        API["API Modular + WebSocket (apps/api)<br/>Node.js + Express 4 + ws (/ws/chat) + Zod + OpenAPI 3.0.3<br/>Render Free · social-unsch.onrender.com<br/>11 módulos · RADAR_MODE=local · FEED_MODE=local"]
+        CLI["Herramientas Operativas CLI<br/>Migrador DDL (001..011), sincronización de catálogos<br/>y respaldo cifrado AES-256-GCM (backup-postgres.js)"]
     end
 
-    PG[("PostgreSQL<br/>datos persistentes")]
-    RD[("Redis<br/>estado del radar, 15 min")]
+    PG[("PostgreSQL (Supabase Free)<br/>30 tablas · 35 índices · 11 migraciones<br/>Fuente de verdad relacional y transaccional")]
+    ST[("Supabase Storage (Buckets privados)<br/>social-unsch-media (WebP/JPEG/PNG)<br/>social-unsch-wiki (PDF y material académico)")]
+    RD[("Redis (Upstash Free)<br/>1) Fuente de verdad efímera de Radar (TTL 15 min, Lua)<br/>2) Caché Cache-Aside de catálogos (TTL 300 s)")]
 
-    USR -- "HTTPS" --> WEB
-    WEB -- "HTTPS, JSON<br/>Authorization: Bearer" --> API
-    API -- "SQL mediante pg" --> PG
-    API -- "comandos y script Lua<br/>mediante ioredis" --> RD
-    OPE -- "npm run db:migrate<br/>npm run db:catalogs" --> MIG
-    MIG -- "DDL y catálogos" --> PG
+    USR -- "HTTPS (TLS 1.3, Brotli)" --> WEB
+    WEB -- "HTTPS JSON (/api/v1/*)<br/>Authorization: Bearer RS256" --> API
+    WEB -- "WSS (/ws/chat)<br/>Autenticación por trama RS256" --> API
+    API -- "SQL parametrizado mediante pg<br/>(DB_POOL_MAX=15, FOR UPDATE)" --> PG
+    API -- "HTTPS privado (service_role)<br/>Inspección magic bytes + URL firmada HMAC" --> ST
+    API -- "RESP / TLS mediante ioredis<br/>Lua + Pipelines + Circuit Breaker" --> RD
+    OPE -- "npm run db:migrate / db:catalogs<br/>node scripts/backup-postgres.js" --> CLI
+    CLI -- "DDL con pg_advisory_lock / pg_dump" --> PG
+    CLI -. "Invalidación explícita de caché" .-> RD
 ```
 
 ## Contenedores
 
-| Contenedor | Tecnología | Responsabilidad | Estado |
+| Contenedor | Tecnología | Responsabilidad | Estado (`2026-12-14`) |
 |---|---|---|---|
-| Aplicación web (`apps/web`) | Next.js 14, React 18, Tailwind 4, Axios | Interfaz de usuario. Once pantallas estáticas; la lógica se ejecuta en el navegador. Módulos simulados muestran avisos explícitos de alcance local (`localStorage`) | IMPLEMENTADO; seis pantallas prototipo señalizadas |
-| API (`apps/api`) | Express 4, TypeScript, Zod, `pg`, `ioredis`, `jsonwebtoken`, `bcrypt`, `swagger-ui-express` | Autenticación, reglas de negocio, OpenAPI (`/api/openapi.json`, `/api/docs`), limitación de tasa en memoria y acceso a datos. 16 rutas de negocio en 7 módulos, 2 de salud y documentación | IMPLEMENTADO (Opción A en producción: Radar y Feed locales) |
-| Herramientas de migración | TypeScript con `ts-node` | Evolución del esquema, sincronización de catálogos, datos demo y respaldo manual (`scripts/backup-postgres.js`). No se despliegan | IMPLEMENTADO |
-| PostgreSQL | 15/16 en pruebas locales; Supabase Free Nano en producción | Usuarios, catálogos, publicaciones, matchmaking y carpooling, además de tablas aún sin uso | IMPLEMENTADO |
-| Redis | 7 en pruebas locales; Upstash Free en producción | Votos y estados del radar con vigencia de 15 minutos | IMPLEMENTADO |
+| Aplicación web (`apps/web`) | Next.js 14.2, React 18, Tailwind CSS v4, compresión WebP con Canvas API | Interfaz responsiva (`360 px` a `1920 px`) con 12 pantallas funcionales: **9 conectadas a la API real y WebSocket** (`/login`, `/register`, `/`, `/radar`, `/matchmaking`, `/chat`, `/marketplace`, `/wiki-files`, `/carpooling`) y **3 prototipos señalizados con `PrototypeNotice`** (`/moderation`, `/jobs`, `/settings`) | **IMPLEMENTADO Y DESPLEGADO** (`https://www.socialunsch.me`) |
+| API modular y WebSocket (`apps/api`) | Express 4, `ws`, TypeScript, Zod, `pg`, `ioredis`, `jsonwebtoken` (RS256), `bcrypt`, `swagger-ui-express` | Autenticación institucional, verificación de términos (`Ley N° 29733`), **57 rutas y 72 operaciones HTTP**, mensajería en tiempo real (`/ws/chat`), cuotas e inspección binaria de archivos, caché resiliente de catálogos (`/health/cache`), limitación de tasa en memoria y Swagger UI (`/api/docs/`) | **IMPLEMENTADO Y DESPLEGADO** (`https://social-unsch.onrender.com`; `/health/cache` y migración `011` listos en rama para merge) |
+| Herramientas operativas CLI | TypeScript / Node.js (`migrator.ts`, `load_catalogs.ts`, `backup-postgres.js`, `test-backup-restore.js`) | Evolución determinista del esquema con suma SHA-256, carga idempotente de las 9 facultades y 31 escuelas invalidando caché, y respaldos lógicos comprimidos y cifrados con **AES-256-GCM** | **IMPLEMENTADO Y VERIFICADO** |
+| PostgreSQL | PostgreSQL 15 en suites locales Docker; Supabase Free Nano en producción | Almacén transaccional de usuarios, catálogos, feed enriquecido, matchmaking, chat privado, marketplace, wiki-files con créditos, medios y carpooling | **IMPLEMENTADO Y OPERATIVO** |
+| Supabase Storage | `supabase/storage-api` en suites E2E locales; Supabase Storage Free en producción | Almacenamiento binario privado (`social-unsch-media` y `social-unsch-wiki`) aislado del acceso público directo y gobernado exclusivamente por la API | **IMPLEMENTADO Y VERIFICADO** |
+| Redis | Redis 7 en suites locales Docker; Upstash Free en producción | Cumple **doble función**: estado primario efímero del consenso de Campus Radar (`radar:*`, `TTL 900 s`) y caché de lectura de catálogos (`cache:catalogs:v1:*`, `TTL 300 s`, *single-flight* y *circuit breaker*) | **IMPLEMENTADO Y OPERATIVO** |
 
-`packages/contracts`, `packages/radar-domain` y `packages/feed-domain` son bibliotecas internas que se compilan junto a las aplicaciones; no son contenedores. `apps/radar` y `apps/feed` **sí** serían contenedores desplegables por separado, pero permanecen sin desplegar en producción por [ADR-012](../06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md): aparecen en el [diagrama de transición](05-contenedores-de-transicion.md).
+`packages/contracts`, `packages/radar-domain` y `packages/feed-domain` son bibliotecas internas de dominio y contratos compartidos que se compilan junto con las aplicaciones; no son contenedores C4. `apps/radar` y `apps/feed` sí constituyen contenedores desplegables de forma independiente y se describen en [Contenedores de transición](05-contenedores-de-transicion.md).
 
-## Relaciones
+## Relaciones y protocolos
 
-| De | A | Protocolo | Detalle |
+| Origen | Destino | Protocolo | Detalle técnico |
 |---|---|---|---|
-| Aplicación web | API | HTTPS, JSON | La URL base se fija al compilar con `NEXT_PUBLIC_API_URL`; el token viaja en `Authorization` |
-| API | PostgreSQL | Protocolo de PostgreSQL | Un pool configurable (`DB_POOL_MAX=15` por defecto para margen en Supabase Free Nano) compartido por todos los módulos |
-| API | Redis | Protocolo de Redis | Un cliente creado en `composition.ts`; solo lo usa el módulo de radar |
-| Herramientas de migración | PostgreSQL | Protocolo de PostgreSQL | Necesitan una conexión que mantenga la sesión, por el bloqueo consultivo |
+| Navegador del usuario | Aplicación web (`www.socialunsch.me`) | HTTPS (`TLSv1.3`) | Resuelto vía Namecheap BasicDNS hacia Vercel Edge CDN; activos estáticos inmutables cacheados por 1 año (`max-age=31536000,immutable`) |
+| Aplicación web | API (`apps/api`) | HTTPS JSON + `Authorization: Bearer` | Peticiones REST hacia `/api/v1/*` protegidas por CORS estricto (`Origin: https://www.socialunsch.me`) y tokens JWT RS256 de 24 h; imágenes servidas mediante URLs firmadas HMAC con `Cross-Origin-Resource-Policy: cross-origin` |
+| Aplicación web | Servidor WebSocket (`apps/api`) | WSS (`/ws/chat`) | Canal bidireccional autenticado mediante trama inicial `{ type: "auth", token }`, límite de `16 KiB` por carga, `40 msg/min` y cierre automático `4401` al expirar el JWT |
+| API (`apps/api`) | PostgreSQL | Protocolo TCP PostgreSQL / TLS | Pool compartido acotado (`DB_POOL_MAX=15`) para respetar el presupuesto de conexiones de Supabase Free Nano |
+| API (`apps/api`) | Supabase Storage | HTTPS REST (`/storage/v1/object/*`) | Credencial `service_role` exclusiva del backend; validación previa de *magic bytes* y cuotas por usuario (`25 MB`) y global (`800 MB`) |
+| API (`apps/api`) | Redis | Protocolo RESP / TLS (`ioredis`) | Arranque controlado con espera acotada (`waitForRedisReady`) que evita errores tempranos (`P-30`), scripts Lua atómicos para Radar y degradación transparente a PostgreSQL en catálogos si Redis cae |
+| Herramientas CLI | PostgreSQL y Redis | TCP PostgreSQL / RESP | Bloqueo consultivo `pg_advisory_lock` durante migraciones, invalidación explícita de claves `cache:catalogs:v1:*` tras recargar catálogos y volcado cifrado `SUNSCHBK` |
 
-No hay comunicación entre la aplicación web y las bases de datos, ni entre PostgreSQL y Redis.
+## Características arquitectónicas clave
 
-## Características del conjunto
-
-- **Dos unidades desplegables de aplicación**: la web y la API. Por eso el lado del servidor es hoy un **monolito modular**.
-- **La API es el único camino a los datos compartidos.**
-- **Usar Vercel, Render, Supabase y Upstash no convierte al sistema en microservicios**: son plataformas donde se ejecutan dos aplicaciones y dos almacenes.
-
-## Dónde se ejecuta cada contenedor
-
-El mapa de estos contenedores a las plataformas está en [Mapa de despliegue](../05-despliegue-y-operacion/01-mapa-de-despliegue.md).
+- **Dos unidades de cómputo desplegadas en producción** (`apps/web` y `apps/api`) apoyadas sobre **tres servicios de datos gestionados** (PostgreSQL, Storage y Redis): el servidor opera deliberadamente como un **monolito modular**.
+- **Aislamiento total de los almacenes:** el navegador nunca se comunica de forma directa con PostgreSQL, Redis ni los buckets privados de Supabase Storage; toda autorización, cuota y firma pasa por `apps/api`.
 
 **Nivel anterior:** [C1 · Contexto](Nivel1-DiagramadeContextodelSistema.md) · **Siguiente nivel:** [C3 · Componentes](Nivel3-Diagrama-de-Componentes.md) · **Evolución:** [C2 de transición](05-contenedores-de-transicion.md)
 

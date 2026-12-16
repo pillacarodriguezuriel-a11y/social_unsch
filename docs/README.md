@@ -1,75 +1,96 @@
-# Social-UNSCH · Documentación de arquitectura
+# SOCIAL-UNSCH · Documentación de Ingeniería y Arquitectura
 
-> **Entrega académica vigente — Sprint 3 (`2026-11-29`):** consultar la carpeta dedicada [**Sprint 3: Integración y despliegue**](sprints/sprint-3/README.md) (acceso rápido para la docente, matriz de evidencias, despliegue, flujo funcional y guion de 5 minutos).
+> **Entrega Académica Final (`2026-12-14` — 16 Criterios de Evaluación):** Consultar el paquete centralizado [**`09-entrega-final/README.md`**](09-entrega-final/README.md) (auditoría de sincronización, matriz oficial de los 16 criterios, arquitectura C4 + 10 secuencias, especificaciones `SDD-01`..`SDD-11`, pruebas y cobertura, validación UI/UX en 72 vistas, escalabilidad, dominio DNS/CDN, caché y k6, CI/CD y respaldos cifrados `AES-256-GCM`, informe final completo, guion de sustentación y 28 preguntas de defensa) y las campañas experimentales en [**`08-rendimiento/README.md`**](08-rendimiento/README.md).
 >
-> **Release gratuito ([ADR-012](06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)):** producción opera como API modular en Render Free (`RADAR_MODE=local`, `FEED_MODE=local`) con Frontend en Vercel Hobby, Supabase Free Nano y Upstash Free. `apps/radar` y `apps/feed` permanecen consolidados (`@social-unsch/radar-domain`, `@social-unsch/feed-domain`) y validados localmente, sin despliegue distribuido. Contrato OpenAPI 3.0.3 exportado en [`docs/api/openapi.json`](api/openapi.json) y Swagger UI en `/api/docs`.
+> **Dominio oficial y operación a costo `0,00 USD` ([ADR-012](06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)):** Producción opera en **`https://www.socialunsch.me`** (Vercel Hobby Edge CDN + Namecheap BasicDNS) consumiendo la API modular con WebSocket en Render Free (`https://social-unsch.onrender.com`, `RADAR_MODE=local`, `FEED_MODE=local`), respaldada por Supabase Free (PostgreSQL + Storage privado) y Upstash Free (Redis). Contrato OpenAPI 3.0.3 exportado en [`docs/api/openapi.json`](api/openapi.json) (`57` rutas / `72` operaciones HTTP), Swagger UI en `/api/docs/` y especificación WebSocket `/ws/chat` en [`docs/api/websocket-chat.md`](api/websocket-chat.md).
 
-Social-UNSCH reúne reportes del campus, publicaciones, búsqueda de compañeros de proyecto y viajes compartidos para la comunidad de la Universidad Nacional de San Cristóbal de Huamanga. Los cuatro bloques siguientes recorren el proyecto desde las necesidades de sus usuarios hasta el código que atiende una petición.
+SOCIAL-UNSCH reúne identidad institucional `@unsch.edu.pe`, muro académico con imágenes optimizadas a WebP, estado del campus por consenso en vivo (**Campus Radar**), búsqueda de compañeros por habilidades (**Matchmaking**), mensajería privada en tiempo real (**Chat + WebSocket**), compraventa y trueque estudiantil (**Marketplace**), repositorio académico con economía de créditos (**Wiki-Files**) y viajes compartidos (**Ruta Sancristobalina / Carpooling**) para la comunidad de la Universidad Nacional de San Cristóbal de Huamanga.
 
-| Dato | Valor |
+| Dato institucional | Valor |
 |---|---|
 | Autor | Uriel Carlos Pillaca Rodríguez |
-| Código de estudiante | 27222120 |
-| Universidad | Universidad Nacional de San Cristóbal de Huamanga |
-| Escuela | Escuela Profesional de Ingeniería de Sistemas |
-| Curso | Arquitectura de Software |
-| Última verificación documentada (`main`) | `2026-11-29` sobre `5c32c0f` ([Sprint 3](sprints/sprint-3/README.md)) |
+| Código de estudiante | `27222120` |
+| Universidad | Universidad Nacional de San Cristóbal de Huamanga (UNSCH) |
+| Escuela Profesional | Ingeniería de Sistemas |
+| Asignatura | Arquitectura de Software (`IS-488`) |
+| Dominio oficial en producción | https://www.socialunsch.me (`https://socialunsch.me` → `308`) |
+| Backend y Swagger UI | https://social-unsch.onrender.com · https://social-unsch.onrender.com/api/docs/ |
+| Presentación de defensa | https://canva.link/b26bvy2rx25ldmx |
 
-## 1. Análisis de sistema
+---
+
+## 0. Paquete de Entrega Final y Rendimiento (`2026-12-14`)
+
+| Sección | Contenido verificable |
+|---|---|
+| **[09 · Entrega Final Consolidada](09-entrega-final/README.md)** | Matriz maestra de los **16 criterios**, auditoría local/GitHub/producción, arquitectura final, `SDD-01..11`, pruebas, UI/UX, escalabilidad, DNS/CDN, caché, CI/CD, informe técnico, guion de exposición y 28 preguntas de defensa. |
+| **[08 · Rendimiento, Escalabilidad y Caché](08-rendimiento/README.md)** | Campañas aisladas sobre `127.0.0.1` con JSONs y gráficos PNG reproducibles: [**Grafana k6**](08-rendimiento/k6/README.md), [**Caché Redis A/B**](08-rendimiento/cache/README.md), [**PostgreSQL hasta 200 000 filas**](08-rendimiento/postgresql/README.md), [**Backend 1 vs. 2 instancias**](08-rendimiento/backend/README.md) y [**Laboratorio Frontend**](08-rendimiento/frontend/README.md). |
+| **[Contratos de API (REST + WebSocket)](api/openapi.json)** | Especificación OpenAPI 3.0.3 (`57` rutas / `72` operaciones HTTP) y especificación formal del protocolo en tiempo real [**WebSocket `/ws/chat`**](api/websocket-chat.md). |
+
+---
+
+## 1. Análisis de sistema (`01-analisis-de-sistema/`)
 
 | Documento | Pregunta que responde |
 |---|---|
 | [Actores](01-analisis-de-sistema/01-actores.md) | ¿Quién puede registrarse, reportar el estado del campus o confirmar una reserva? |
-| [Historias de usuario](01-analisis-de-sistema/02-historias-del-usuario.md) | ¿Qué necesita conseguir cada participante? |
-| [Requisitos funcionales](01-analisis-de-sistema/03-requisitos-funcionales.md) | ¿Qué operaciones cubre la plataforma y cuáles siguen simuladas? |
-| [Atributos de calidad](01-analisis-de-sistema/04-atributos-de-calidad.md) | ¿Qué garantías requieren los reportes, las cuentas y los asientos? |
-| [Restricciones](01-analisis-de-sistema/05-restricciones.md) | ¿Qué límites técnicos, institucionales y de operación condicionan el diseño? |
-| [Drivers arquitectónicos](01-analisis-de-sistema/06-drivers-arquitectonicos.md) | ¿Qué requisitos influyen en la estructura del sistema? |
+| [Historias de usuario](01-analisis-de-sistema/02-historias-del-usuario.md) | ¿Qué necesita conseguir cada participante universitario? |
+| [Requisitos funcionales](01-analisis-de-sistema/03-requisitos-funcionales.md) | ¿Qué operaciones cubre la plataforma y cuáles permanecen como prototipos declarados? |
+| [Atributos de calidad](01-analisis-de-sistema/04-atributos-de-calidad.md) | ¿Qué garantías exigen la identidad, los votos de consenso, los créditos y los asientos? |
+| [Restricciones](01-analisis-de-sistema/05-restricciones.md) | ¿Qué límites técnicos, institucionales y de presupuesto (`0,00 USD`) condicionan el sistema? |
+| [Drivers arquitectónicos](01-analisis-de-sistema/06-drivers-arquitectonicos.md) | ¿Qué requisitos determinan la estructura modular? |
 | [Decisiones arquitectónicas](01-analisis-de-sistema/07-decisiones-arquitectonicas.md) | ¿Qué decisión responde a cada driver y dónde se registró? |
-| [Escenarios de calidad](01-analisis-de-sistema/08-escenarios-atributos-calidad.md) | ¿Cómo comprobar la respuesta ante votos duplicados, reservas simultáneas o caídas de infraestructura? |
+| [Escenarios de calidad](01-analisis-de-sistema/08-escenarios-atributos-calidad.md) | ¿Cómo comprobar la respuesta ante votos duplicados, concurrencia o caídas de infraestructura? |
 
-[Contexto y alcance](01-analisis-de-sistema/contexto-y-alcance.md) · [Matriz de trazabilidad](01-analisis-de-sistema/09-matriz-de-trazabilidad.md)
+[Contexto y alcance](01-analisis-de-sistema/contexto-y-alcance.md) · [Matriz de trazabilidad](01-analisis-de-sistema/09-matriz-de-trazabilidad.md) · [Matriz funcional completa](funcionalidades/MATRIZ_TRAZABILIDAD.md)
 
-## 2. Arquitectura de software
+---
 
-| Documento | Contenido |
-|---|---|
-| [Arquitectura inicial](02-arquitectura-software/arquitectura-inicial.md) | Web en Next.js, API en Express, PostgreSQL y Redis. |
-| [Componentes arquitectónicos](02-arquitectura-software/componentes-arquitectonicos.md) | Los siete módulos de la API y sus dependencias de código y datos. |
-| [Estilo arquitectónico](02-arquitectura-software/estilo-arquitectonico.md) | Monolito modular con dos dominios extraídos (Radar y Feed) y el resto en la API. |
-| [Enfoque arquitectónico](02-arquitectura-software/enfoque-arquitectonico.md) | Capas dentro de los módulos, puertos de Radar y Feed, y composición de dependencias. |
-
-[Arquitectura de transición](02-arquitectura-software/04-arquitectura-de-transicion.md) · [Arquitectura objetivo](02-arquitectura-software/05-arquitectura-objetivo.md) · [Datos](02-arquitectura-software/06-datos-y-propiedad-por-dominio.md) · [Contratos](02-arquitectura-software/07-contratos-e-integraciones.md) · [Dominios](02-arquitectura-software/08-dominios-del-sistema.md)
-
-## 3. Diseño de software
+## 2. Arquitectura de software (`02-arquitectura-software/`)
 
 | Documento | Contenido |
 |---|---|
-| [Diseño interno de módulos](03-diseño-de-software/diseño-interno/diseño-interno-de-modulos.md) | Recorrido de una petición de publicación desde la ruta hasta PostgreSQL. |
-| [Patrones de diseño](03-diseño-de-software/diseño-interno/patrones-de-diseño.md) | Repositorios, inyección de dependencias, middleware y operaciones atómicas. |
-| [Principios de diseño](03-diseño-de-software/diseño-interno/principios-de-diseño.md) | Aplicación de SOLID al reporte de Campus Radar y límites en otros módulos. |
+| [Dominios del sistema](02-arquitectura-software/08-dominios-del-sistema.md) | Los dominios implementados, sus almacenes reales y el alcance de extracción (ADR-011 / ADR-012). |
+| [Arquitectura inicial](02-arquitectura-software/arquitectura-inicial.md) | Línea base histórica del sistema. |
+| [Componentes arquitectónicos](02-arquitectura-software/componentes-arquitectonicos.md) | Dependencias de código y acoplamientos de datos. |
+| [Estilo arquitectónico](02-arquitectura-software/estilo-arquitectonico.md) | Monolito modular con fronteras verificadas y dominios extraídos selectivamente. |
+| [Enfoque arquitectónico](02-arquitectura-software/enfoque-arquitectonico.md) | Capas internas, puertos y adaptadores, e inyección explícita en `composition.ts`. |
 
-[Flujos principales](03-diseño-de-software/04-flujos-principales.md) · [Reglas de negocio](03-diseño-de-software/05-reglas-de-negocio.md) · [Errores y consistencia](03-diseño-de-software/06-errores-y-consistencia.md) · [Especificación SDD](03-diseño-de-software/07-especificacion-sdd.md) · [Guía Sprint 2 y Sprint 3](SPRINT_2_Y_3_GUIA_ENTREGA.md)
+[Arquitectura de transición](02-arquitectura-software/04-arquitectura-de-transicion.md) · [Arquitectura objetivo](02-arquitectura-software/05-arquitectura-objetivo.md) · [Datos y propiedad](02-arquitectura-software/06-datos-y-propiedad-por-dominio.md) · [Contratos e integraciones](02-arquitectura-software/07-contratos-e-integraciones.md)
 
-## 4. Modelo C4
+---
+
+## 3. Diseño de software y SDD (`03-diseño-de-software/`)
+
+| Documento | Contenido |
+|---|---|
+| **[Especificación SDD completa (`SDD-01` a `SDD-11`)](03-diseño-de-software/07-especificacion-sdd.md)** | Especificación formal en 17 dimensiones de las **11 áreas funcionales** más matriz completa de trazabilidad (`P-32` resuelto). |
+| [Diseño interno de módulos](03-diseño-de-software/diseño-interno/diseño-interno-de-modulos.md) | Recorrido completo de una petición a través de middlewares, controladores, servicios y repositorios. |
+| [Patrones de diseño](03-diseño-de-software/diseño-interno/patrones-de-diseño.md) | Repositorios, *Strategy/Adapter*, *Single-Flight*, *Circuit Breaker* y operaciones atómicas Lua/SQL. |
+| [Principios de diseño](03-diseño-de-software/diseño-interno/principios-de-diseño.md) | Aplicación práctica de SOLID e inversión de dependencias. |
+
+[Flujos principales](03-diseño-de-software/04-flujos-principales.md) · [Reglas de negocio](03-diseño-de-software/05-reglas-de-negocio.md) · [Errores y consistencia](03-diseño-de-software/06-errores-y-consistencia.md)
+
+---
+
+## 4. Modelo C4 actualizado (`04-modelo-c4/`)
 
 | Nivel | Qué muestra |
 |---|---|
-| [1 · Contexto](04-modelo-c4/Nivel1-DiagramadeContextodelSistema.md) | La comunidad universitaria y su relación con Social-UNSCH. |
-| [2 · Contenedores](04-modelo-c4/Nivel2-DiagramadeContenedores.md) | Aplicaciones, almacenes y comunicación entre ellos. |
-| [3 · Componentes](04-modelo-c4/Nivel3-Diagrama-de-Componentes.md) | Responsabilidades dentro de la API y de los servicios Radar y Feed. |
-| [4 · Código](04-modelo-c4/Nivel4-DiagramadeCodigo.md) | Clases y secuencias de Radar, Feed, autenticación, catálogos y movilidad. |
+| [1 · Contexto](04-modelo-c4/Nivel1-DiagramadeContextodelSistema.md) | La comunidad UNSCH, `socialunsch.me`, DNS, CDN, Render, Supabase y Upstash. |
+| [2 · Contenedores](04-modelo-c4/Nivel2-DiagramadeContenedores.md) | `apps/web`, `apps/api` (REST + WSS), herramientas CLI, PostgreSQL, Storage y Redis. |
+| [3 · Componentes](04-modelo-c4/Nivel3-Diagrama-de-Componentes.md) | Los 11 módulos aislados de `apps/api`, `apps/radar`, `apps/feed` y el frontend. |
+| [4 · Código y secuencias](04-modelo-c4/Nivel4-DiagramadeCodigo.md) | Puertos, adaptadores y secuencias críticas (complementado con las 10 secuencias de [`03-arquitectura-final.md`](09-entrega-final/03-arquitectura-final.md)). |
 
-Los diagramas se leen directamente en GitHub. La [guía C4](04-modelo-c4/README.md) incluye vistas adicionales de transición y del diseño propuesto.
+[Guía del Modelo C4](04-modelo-c4/README.md) · [Contenedores de transición](04-modelo-c4/05-contenedores-de-transicion.md) · [Contenedores objetivo](04-modelo-c4/06-contenedores-objetivo.md) · [Trazabilidad C4](04-modelo-c4/07-trazabilidad-c4.md)
 
-## Migración, operación y evidencias
+---
 
-- El [cierre del release académico en capa gratuita](migracion/RELEASE_ACADEMICO_CAPA_GRATUITA.md) resume la matriz de evidencias al 2026-11-29, la verificación de cuotas gratuitas (Vercel, Render, Supabase y Upstash), los resultados reales y lo diferido explícitamente.
-- **Funcionalidades persistentes multiusuario (en rama de entrega):** [Protocolo WebSocket del Chat](funcionalidades/PROTOCOLO_WEBSOCKET_CHAT.md) · [Almacenamiento, Cuotas y Permisos](funcionalidades/ALMACENAMIENTO_CUOTAS_Y_PERMISOS.md) · [Despliegue, Reversión y Demo con Dos Cuentas](funcionalidades/DESPLIEGUE_REVERSION_Y_DEMO_DOS_CUENTAS.md) · [Matriz de Trazabilidad](funcionalidades/MATRIZ_TRAZABILIDAD.md). El [cierre de la migración](migracion/ETAPA_08_CIERRE_MIGRACION.md) conserva el historial de la etapa 8. La última [verificación de despliegue registrada](07-evaluacion-y-evolucion/07-estado-actual-y-evidencias.md) situó Radar y Feed dentro de la API bajo [ADR-012](06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md). El [cierre de la etapa 4](migracion/ETAPA_04_CIERRE_VALIDACION_RADAR.md) validó la separación de Radar con infraestructura real; el [informe de extracción](migracion/EXTRACCION_RADAR.md) explica cómo seleccionar el servicio independiente y revertir el cambio.
-- Los dos dominios extraídos comparten su lógica con la API a través de paquetes: [`packages/contracts`](../packages/contracts/src) define los contratos HTTP de Radar y Feed, [`packages/radar-domain`](../packages/radar-domain/src) contiene la lógica y script Redis compartidos de Radar, y [`packages/feed-domain`](../packages/feed-domain/src) contiene la única implementación de las reglas y el SQL de Feed, que usan tanto el modo local como los servicios independientes.
-- El [inventario de implementación](07-evaluacion-y-evolucion/01-inventario-de-implementacion.md) distingue los flujos conectados a la API de las pantallas con datos simulados. Véanse los [pendientes](07-evaluacion-y-evolucion/08-pendientes.md) y los [riesgos](07-evaluacion-y-evolucion/02-riesgos-y-deuda-tecnica.md).
-- El [mapa de despliegue](05-despliegue-y-operacion/01-mapa-de-despliegue.md), la [configuración](05-despliegue-y-operacion/02-configuracion-y-entornos.md), el [proceso de entrega](05-despliegue-y-operacion/03-proceso-de-entrega.md) y la [guía de recuperación](05-despliegue-y-operacion/04-observabilidad-y-recuperacion.md) describen la operación.
-- Para seguir la evolución del proyecto, consultar los [registros de decisión](06-decisiones-arquitectonicas/README.md), el [plan](07-evaluacion-y-evolucion/03-plan-de-migracion.md) y los [informes de migración](migracion/README.md).
-- Los [criterios de validación](07-evaluacion-y-evolucion/04-criterios-de-validacion.md), la [estrategia de pruebas](07-evaluacion-y-evolucion/05-estrategia-de-pruebas.md), las [métricas](07-evaluacion-y-evolucion/06-metricas.md) y el [informe documental](INFORME_DOCUMENTACION.md) recogen los métodos y las evidencias.
+## 5. Despliegue, operación, decisiones y evolución
 
-[README del proyecto](../README.md)
+- **Despliegue y operación (`05-despliegue-y-operacion/`):** [Mapa de despliegue](05-despliegue-y-operacion/01-mapa-de-despliegue.md) · [Configuración y entornos](05-despliegue-y-operacion/02-configuracion-y-entornos.md) · [Proceso de entrega](05-despliegue-y-operacion/03-proceso-de-entrega.md) · [Observabilidad y recuperación](05-despliegue-y-operacion/04-observabilidad-y-recuperacion.md) · **[Dominio, DNS, HTTPS y CDN (`socialunsch.me`)](05-despliegue-y-operacion/05-dominio-dns-cdn.md)**.
+- **Decisiones arquitectónicas (`06-decisiones-arquitectonicas/`):** [Índice de los 12 ADRs](06-decisiones-arquitectonicas/README.md) ([ADR-008 Radar](06-decisiones-arquitectonicas/ADR-008-extraccion-radar-servicio-independiente.md) · [ADR-010 Feed](06-decisiones-arquitectonicas/ADR-010-extraccion-feed-servicio-independiente.md) · [ADR-011 Alcance](06-decisiones-arquitectonicas/ADR-011-cierre-de-la-migracion-y-alcance-final.md) · [ADR-012 Capa gratuita](06-decisiones-arquitectonicas/ADR-012-release-academico-capa-gratuita.md)).
+- **Evaluación y evolución (`07-evaluacion-y-evolucion/`):** [Inventario de implementación](07-evaluacion-y-evolucion/01-inventario-de-implementacion.md) · [Riesgos y deuda técnica](07-evaluacion-y-evolucion/02-riesgos-y-deuda-tecnica.md) · [Estrategia de pruebas](07-evaluacion-y-evolucion/05-estrategia-de-pruebas.md) · [Métricas](07-evaluacion-y-evolucion/06-metricas.md) · [Estado actual y evidencias](07-evaluacion-y-evolucion/07-estado-actual-y-evidencias.md) · [Pendientes](07-evaluacion-y-evolucion/08-pendientes.md).
+- **Registros históricos conservados:** [Informes de migración por etapas](migracion/README.md) · [Entrega histórica Sprint 3 (`2026-11-29`)](sprints/sprint-3/README.md).
+
+[← README principal del repositorio](../README.md)

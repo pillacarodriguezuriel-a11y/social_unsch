@@ -1,385 +1,266 @@
-# C4 · Código y secuencias
+# C4 · Código, puertos, adaptadores y secuencias
 
-**Pregunta:** ¿qué clases, funciones e interfaces realizan los flujos arquitectónicamente importantes?
-**Describe:** el código de la `main` (`b763885`). Solo se dibujan flujos seleccionados, no todo el repositorio.
+**Pregunta:** ¿qué clases, interfaces, transacciones y scripts realizan los flujos arquitectónicamente críticos?
+**Describe:** la implementación vigente en la rama de entrega final (`2026-12-14`).
 
-| Flujo | Sección |
-|---|---|
-| Radar: API en modo local | [A1](#a1-radar-en-la-api) |
-| Radar: reporte con consenso | [A2](#a2-secuencia-reporte-con-consenso) |
-| Radar: servicio y proxy | [A3](#a3-radar-a-través-del-proxy) |
-| Autenticación | [B](#b-autenticación) |
-| Catálogos | [C](#c-catálogos) |
-| Carpooling | [D](#d-carpooling) |
-| Dirección hexagonal | [E](#e-nivel-de-código-y-arquitectura-hexagonal) |
+> **Catálogo completo de las 10 secuencias del sistema:** además de las vistas de clases y secuencias base de este documento, el entregable [`03-arquitectura-final.md`](../09-entrega-final/03-arquitectura-final.md) reúne en un solo archivo validado las **10 secuencias exigidas por la evaluación académica**:
+> 1. Registro institucional y autenticación RS256.
+> 2. Publicación en Feed con imagen comprimida a WebP en cliente y validación binaria en Supabase Storage.
+> 3. Matchmaking académico recíproco sin fuga unilateral de contacto.
+> 4. Mensajería privada 1:1 por WebSocket (`/ws/chat`) con persistencia previa al ACK e idempotencia.
+> 5. Publicación en Marketplace y apertura contextualizada de conversación con el vendedor.
+> 6. Subida y descarga transaccional/idempotente de documentos académicos en Wiki-Files (`+2` / `-1` / `0` créditos).
+> 7. Reserva concurrente del último asiento en Carpooling protegida con `SELECT ... FOR UPDATE`.
+> 8. Votación y consenso atómico de 3 cuentas en Campus Radar mediante script Lua en Redis.
+> 9. Lectura de catálogos institucionales con *Cache-Aside* (*cache miss*, coalescencia *single-flight* y *cache hit*).
+> 10. Degradación transparente (*fallback* a PostgreSQL y *circuit breaker*) cuando Redis no está disponible.
 
-## A1. Radar en la API
+---
+
+## 1. Puertos y adaptadores en el código vigente
+
+El sistema aplica inversión de dependencias explícita en cuatro puntos estratégicos donde el comportamiento debe intercambiarse entre producción, pruebas unitarias y suites E2E:
 
 ```mermaid
 classDiagram
-    class RadarModule {
+    class CacheProvider {
         <<interface>>
-        +mode: local o proxy
-        +router: Router
-        +checkReady() Promise
+        +driver: redis o disabled
+        +readThrough(key, ttlSeconds, loader) Promise
+        +invalidate(keys) Promise
+        +status() CacheHealthSnapshot
     }
+    class RedisCacheProvider {
+        -inFlight: Map
+        -consecutiveFailures: number
+        -circuitOpenUntil: number
+        +readThrough(key, ttlSeconds, loader) Promise
+        +invalidate(keys) Promise
+        +status() CacheHealthSnapshot
+    }
+    class DisabledCacheProvider {
+        +readThrough(key, ttlSeconds, loader) Promise
+        +status() CacheHealthSnapshot
+    }
+
+    class StorageProvider {
+        <<interface>>
+        +driver: supabase o memory
+        +putObject(bucket, key, bytes, contentType) Promise
+        +getObject(bucket, key) Promise
+        +deleteObject(bucket, key) Promise
+    }
+    class SupabaseStorageProvider {
+        +putObject(bucket, key, bytes, contentType) Promise
+        +getObject(bucket, key) Promise
+        +deleteObject(bucket, key) Promise
+    }
+    class MemoryStorageProvider {
+        +putObject(bucket, key, bytes, contentType) Promise
+        +getObject(bucket, key) Promise
+        +deleteObject(bucket, key) Promise
+    }
+
     class RadarStore {
         <<interface>>
         +getStatus() Promise
-        +submitReport(node, statusValue, userId, fieldName, allSets) Promise
-    }
-    class RadarController {
-        +getStatus(req, res, next)
-        +submitReport(req, res, next)
-    }
-    class RadarService {
-        -allowedNodes
-        +getStatus()
-        +submitReport(node, status, userId)
+        +submitReport(...) Promise
     }
     class RadarRepository {
         -luaVoteScript: string
-        +getStatus()
-        +submitReport(...)
-    }
-    class AppError {
-        +statusCode: number
-        +errorCode: string
+        +getStatus() Promise
+        +submitReport(...) Promise
     }
 
-    RadarController --> RadarService : recibe por constructor
-    RadarService --> RadarStore : depende del puerto
-    RadarRepository ..|> RadarStore : implementa
-    RadarService ..> AppError : lanza
-    RadarModule ..> RadarController : modo local
-```
-
-| Elemento | Archivo |
-|---|---|
-| `RadarModule`, `createLocalRadarModule` | [radar.module.ts](../../apps/api/src/modules/radar/radar.module.ts) |
-| `createRadarProxyModule` | [radar.proxy.ts](../../apps/api/src/modules/radar/radar.proxy.ts) |
-| `RadarController` | [radar.controller.ts](../../apps/api/src/modules/radar/radar.controller.ts) |
-| `RadarService` | [radar.service.ts](../../apps/api/src/modules/radar/radar.service.ts) |
-| `RadarStore`, `RadarRepository` | [radar.repository.ts](../../apps/api/src/modules/radar/radar.repository.ts) |
-| Composición | [composition.ts](../../apps/api/src/composition.ts) |
-
-`RadarStore` es el único puerto de comportamiento del backend. `createAppResources` elige la unidad según `RADAR_MODE`, crea el cliente Redis solo en modo local y `createApp` monta el enrutador resultante sin conocer el modo.
-
-## A2. Secuencia: reporte con consenso
-
-`POST /api/v1/radar/report` en modo local.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    actor U as Usuario
-    participant W as CampusRadar
-    participant A as requireAuth
-    participant C as RadarController
-    participant S as RadarService
-    participant R as RadarRepository
-    participant D as Redis
-
-    U->>W: elige un estado
-    W->>A: POST /radar/report con token
-    alt token ausente o inválido
-        A-->>W: 401
-    end
-    A->>C: req.user
-    C->>C: comprobar node y status
-    C->>S: submitReport(node, status, userId)
-    alt nodo o estado no válido
-        S-->>W: 400 mediante AppError
-    end
-    S->>R: submitReport(..., conjuntos del nodo)
-    R->>D: EVAL script de votación
-    Note over D: comprueba voto previo, registra, cuenta<br/>y con 3 votos publica el estado
-    D-->>R: actualizado, votos, mensaje
-    alt consenso alcanzado
-        C-->>W: 200 updated true
-    else faltan votos
-        C-->>W: 200 updated false, votos actuales
-    end
-```
-
-El consenso es atómico porque vive en el script Lua, no en el servicio.
-
-## A3. Radar a través del proxy
-
-**Estado: IMPLEMENTADO PARCIALMENTE.** Código en `main`; el servicio sin desplegar y el proxy sin activar.
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant W as Aplicación web
-    participant L as Logging de la API
-    participant P as createRadarProxyModule
-    participant G as createRadarAuthGuard
-    participant C as RadarController de apps/radar
-    participant S as RadarService
-    participant D as Redis
-
-    W->>L: /api/v1/radar/status con Bearer
-    L->>L: valida o genera x-request-id
-    L->>P: solicitud
-    P->>G: mismo método, ruta, query y Authorization
-    alt token no válido
-        G-->>W: 401 con el código del contrato
-    end
-    G->>C: req.user derivado del token
-    C->>S: getStatus()
-    S->>D: pipeline de 7 HGETALL
-    D-->>S: hashes
-    S-->>W: 200 a través del proxy
-    alt fallo de conexión
-        P-->>W: 502 ERR_RADAR_UPSTREAM_UNAVAILABLE
-    else vence el límite de tiempo
-        P-->>W: 504 ERR_RADAR_UPSTREAM_TIMEOUT
-    end
-```
-
-Archivos: [radar.proxy.ts](../../apps/api/src/modules/radar/radar.proxy.ts), [apps/radar/src/app.ts](../../apps/radar/src/app.ts), [auth.middleware.ts de Radar](../../apps/radar/src/middlewares/auth.middleware.ts).
-
-El proxy hace **un solo intento**: repetir un `POST` podría duplicar efectos, y no recurre al Radar local sin que lo decida el operador.
-
-## B. Autenticación
-
-```mermaid
-classDiagram
-    class AuthController {
-        -authService: AuthService
-        +register(req, res, next)
-        +login(req, res, next)
-    }
-    class AuthService {
-        -authRepository: AuthRepository
-        +register(input)
-        +login(email, passwordPlain)
-    }
-    class AuthRepository {
-        +findByEmail(email)
-        +findById(id)
-        +create(input)
-    }
-    class TokenPayload {
-        <<interface>>
-        user_id
-        role
-        school_id
-        has_accepted_terms
-        facultad_id
-        escuela_id
-        ciclo
-    }
-    AuthController --> AuthService : crea con new
-    AuthService --> AuthRepository : crea con new
-    AuthService ..> TokenPayload : firma
-```
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant W as Inicio de sesión
-    participant C as AuthController
-    participant S as AuthService
-    participant R as AuthRepository
-    participant D as PostgreSQL
-    participant J as config/jwt
-
-    W->>C: POST /auth/login
-    C->>C: loginSchema.parse
-    C->>S: login(email, password)
-    S->>R: findByEmail(email)
-    R->>D: SELECT users LEFT JOIN professional_schools
-    D-->>R: fila o vacío
-    alt usuario inexistente o contraseña incorrecta
-        S-->>W: 401 ERR_AUTH_INVALID_CREDENTIALS
-    end
-    S->>S: bcrypt.compare
-    S->>J: signAccessToken con RS256 y 24 h
-    J-->>S: token
-    S-->>W: 200 con token y usuario
-    W->>W: guarda token y usuario en localStorage
-```
-
-Después, cada ruta protegida pasa por `requireAuth`, que extrae el Bearer y llama a `verifyAccessToken`. No se consulta la base. Los errores son `ERR_AUTH_TOKEN_MISSING`, `ERR_AUTH_INVALID_TOKEN` y `ERR_AUTH_TOKEN_EXPIRED`.
-
-| Elemento | Archivo |
-|---|---|
-| Rutas y controlador | [auth.routes.ts](../../apps/api/src/modules/auth/auth.routes.ts), [auth.controller.ts](../../apps/api/src/modules/auth/auth.controller.ts) |
-| Validadores | [auth.validators.ts](../../apps/api/src/modules/auth/auth.validators.ts) |
-| Servicio y repositorio | [auth.service.ts](../../apps/api/src/modules/auth/auth.service.ts), [auth.repository.ts](../../apps/api/src/modules/auth/auth.repository.ts) |
-| Tokens y guarda | [jwt.ts](../../apps/api/src/config/jwt.ts), [auth.middleware.ts](../../apps/api/src/middlewares/auth.middleware.ts) |
-| Política de roles | [roles.ts](../../apps/api/src/shared/auth/roles.ts) |
-
-Limitaciones observadas: no hay renovación ni revocación, y el campo `jti` declarado en `TokenPayload` no se emite. Además, el registro normaliza el correo a minúsculas pero la búsqueda no: ver DT-47 en [Riesgos y deuda técnica](../07-evaluacion-y-evolucion/02-riesgos-y-deuda-tecnica.md).
-
-## C. Catálogos
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant F as Formulario de registro o ajustes
-    participant H as useCatalogs
-    participant L as loadCatalogs
-    participant C as CatalogsController
-    participant D as PostgreSQL
-
-    F->>H: montar componente
-    H->>L: loadCatalogs()
-    L->>C: GET /api/v1/catalogs, ruta pública
-    C->>D: 3 SELECT con Promise.all
-    D-->>C: facultades, escuelas, pabellones
-    C-->>L: 200 con IDs reales
-    L->>L: parseCatalogResponse
-    L-->>H: CatalogData
-    H-->>F: escuelas agrupadas por facultad
-    F->>F: resolveSchoolSelection antes de enviar
-```
-
-| Pregunta | Respuesta | Evidencia |
-|---|---|---|
-| ¿Cómo se consultan? | El controlador usa el pool directamente, sin servicio ni repositorio | [catalogs.controller.ts](../../apps/api/src/modules/catalogs/catalogs.controller.ts) |
-| ¿Cómo se conservan los IDs? | `loadCatalogs` resuelve por clave natural, nunca actualiza claves primarias y aborta ante correspondencias ambiguas | [load_catalogs.ts](../../apps/api/src/database/migrations/load_catalogs.ts) |
-| ¿Cómo se serializan cargas simultáneas? | Bloqueo `SHARE ROW EXCLUSIVE` en una transacción | [load_catalogs.ts](../../apps/api/src/database/migrations/load_catalogs.ts) |
-| ¿Cómo los usa el frontend? | Solo envía IDs presentes en el catálogo cargado. Si falla, deshabilita la selección; ya no usa constantes locales | [catalogs.ts](../../apps/web/app/lib/catalogs.ts), [useCatalogs.ts](../../apps/web/app/lib/useCatalogs.ts) |
-
-## D. Carpooling
-
-**Estado: IMPLEMENTADO PARCIALMENTE.** La API está completa para listar, solicitar y confirmar; la pantalla usa `localStorage` y no existe ruta para publicar ni rechazar.
-
-```mermaid
-classDiagram
-    class CarpoolingController {
-        +getRoutes(req, res, next)
-        +requestSeat(req, res, next)
-        +confirmSeat(req, res, next)
-    }
-    class CarpoolingService {
-        +getActiveRoutes(originDistrict)
-        +requestSeat(routeId, passengerId, options)
-        +confirmSeat(routeId, driverId, passengerId)
-    }
-    class CarpoolingRepository {
-        +findActiveRoutes(originDistrict)
-        +findRouteById(routeId)
-        +findRequest(routeId, passengerId)
-        +createRequestTransaction(routeId, passengerId, options)
-        +confirmBookingTransaction(routeId, driverId, passengerId)
-    }
-    CarpoolingController --> CarpoolingService : crea con new
-    CarpoolingService --> CarpoolingRepository : crea con new
-```
-
-```mermaid
-sequenceDiagram
-    autonumber
-    participant X as Cliente HTTP
-    participant C as CarpoolingController
-    participant S as CarpoolingService
-    participant R as CarpoolingRepository
-    participant D as PostgreSQL
-
-    X->>C: PATCH confirm con passenger_id
-    C->>S: confirmSeat(routeId, driverId, passengerId)
-    S->>R: confirmBookingTransaction(...)
-    R->>D: BEGIN
-    R->>D: SELECT ruta FOR UPDATE
-    Note over R: existe, es su conductor y quedan asientos
-    R->>D: SELECT solicitud FOR UPDATE
-    Note over R: existe y está en SEAT_REQUESTED
-    R->>D: UPDATE solicitud a SEAT_CONFIRMED
-    R->>D: UPDATE ruta, asientos menos 1
-    R->>D: SELECT contactos de conductor y pasajero
-    alt alguna comprobación falla
-        R->>D: ROLLBACK
-        S-->>X: 400, 403 o 404 mediante AppError
-    else todo correcto
-        R->>D: COMMIT
-        C-->>X: 200 con contactos
-    end
-```
-
-| Operación | Transacción | Protección de concurrencia |
-|---|---|---|
-| Solicitar asiento | `createRequestTransaction`: lee metadatos e inserta en una sesión | Índice único parcial `uq_active_carpooling_request`; el error `23505` se traduce a `ERR_CARPOOLING_DUPLICATE_REQUEST` |
-| Confirmar asiento | `confirmBookingTransaction` | `FOR UPDATE` sobre ruta y solicitud |
-
-Persistencia: `carpooling_routes`, `carpooling_requests`; lectura de `users` y `professional_schools`. Código de prueba presente en producción: `injectedFailure` y un cliente alternativo si `pool.connect` no existe (DT-21).
-
-## E. Nivel de código y arquitectura hexagonal
-
-```mermaid
-flowchart TB
-    P["Presentación<br/>rutas, controladores"] --> A["Aplicación<br/>casos de uso"]
-    A --> D["Dominio<br/>reglas"]
-    A --> PU["Puertos<br/>interfaces"]
-    I["Infraestructura y adaptadores<br/>Redis, PostgreSQL"] -. "implementa" .-> PU
-```
-
-> Las dependencias deben apuntar hacia el dominio y los casos de uso, no hacia la infraestructura.
-
-**Estado: IMPLEMENTACIÓN PARCIAL / DIRECCIÓN ARQUITECTÓNICA PROPUESTA.**
-
-| Condición | Radar | Feed | Demás módulos |
-|---|---|---|---|
-| Puerto de almacenamiento | Sí: `RadarStore` | Sí: `IFeedRepository`, `IAuthorMetaReader` y `SqlQueryable` | No |
-| Dependencias inyectadas | Sí, por constructor | Sí, por constructor con opciones nombradas | No: `new` en campos privados |
-| Composición explícita | Sí: `composition.ts`, `apps/radar/src/app.ts` | Sí: `composition.ts`, `apps/feed/src/modules/feed/feed.module.ts` | No |
-| Dominio separado de la aplicación | No: `RadarService` reúne ambos y valida con valores de `@social-unsch/contracts` | Sí: `FeedService` tiene las reglas, `FeedHttpHandlers` el caso de uso HTTP, y están en archivos distintos | No |
-| Puerto ubicado en el centro | No: `RadarStore` se declara en el archivo del adaptador, y el servicio importa de `radar.repository.ts` | Sí: los puertos están en `ports.ts` y `sql.ts`; los adaptadores los importan, no al contrario | No aplica |
-| Regla sin dependencia de HTTP | Parcial: `RadarService` lanza errores con estado HTTP | Parcial: `FeedError` lleva estado y código HTTP, aunque el dominio no conoce Express | No |
-| Dominio sin dependencias de ejecución | No: vive dentro de la aplicación | Sí: `packages/feed-domain` no importa `pg`, `express` ni nada externo; lo garantiza la regla `feed-domain-puro` | No |
-
-**Radar** es un primer paso hacia puertos y adaptadores, no una arquitectura hexagonal terminada. **Feed** sí cumple el patrón: su dominio es un paquete aislado, sin dependencias de ejecución, que dos procesos distintos consumen. Su concesión pendiente es que `FeedError` acarrea el estado HTTP, de modo que el dominio conoce un detalle del transporte aunque no la biblioteca que lo implementa.
-
-```mermaid
-classDiagram
-    class SqlQueryable {
-        <<interface>>
-        +query(SqlQuery) Promise
-    }
     class IFeedRepository {
         <<interface>>
         +findFiltered(facultyId, schoolId, limit, offset) Promise
         +create(input) Promise
     }
-    class IAuthorMetaReader {
-        <<interface>>
-        +getAuthorMeta(userId) Promise
+    class PgFeedRepository {
+        +findFiltered(facultyId, schoolId, limit, offset) Promise
+        +create(input) Promise
     }
-    class FeedService {
-        +getFeed(...) Promise
-        +createPost(input) Promise
-    }
-    class FeedHttpHandlers {
-        +getFeed(query) FeedHttpResult
-        +createPost(input) FeedHttpResult
-    }
-    class PgFeedRepository
-    class PgAuthorMetaAdapter
 
-    FeedHttpHandlers --> FeedService
-    FeedService --> IFeedRepository
-    PgFeedRepository ..|> IFeedRepository
-    PgAuthorMetaAdapter ..|> IAuthorMetaReader
-    PgFeedRepository --> IAuthorMetaReader
-    PgFeedRepository --> SqlQueryable
-    PgAuthorMetaAdapter --> SqlQueryable
+    RedisCacheProvider ..|> CacheProvider : implementa
+    DisabledCacheProvider ..|> CacheProvider : implementa
+    SupabaseStorageProvider ..|> StorageProvider : implementa
+    MemoryStorageProvider ..|> StorageProvider : implementa
+    RadarRepository ..|> RadarStore : implementa
+    PgFeedRepository ..|> IFeedRepository : implementa
 ```
 
-`pg.Pool` satisface `SqlQueryable` estructuralmente, sin declararlo: por eso el paquete puede definir el puerto sin depender de `pg`. En las pruebas basta un objeto con un método `query`.
+| Puerto / Abstracción | Ubicación | Implementaciones reales | Verificado por |
+|---|---|---|---|
+| `CacheProvider` | [`apps/api/src/shared/cache/cache.provider.ts`](../../apps/api/src/shared/cache/cache.provider.ts) | `RedisCacheProvider` (con *single-flight* y *circuit breaker*) y `DisabledCacheProvider` | `cache.provider.test.ts`, `catalogs.cache.test.ts` |
+| `StorageProvider` | [`apps/api/src/shared/storage/storage.provider.ts`](../../apps/api/src/shared/storage/storage.provider.ts) | `SupabaseStorageProvider` y `MemoryStorageProvider` | `media.routes.test.ts`, `tests/e2e/two-accounts.e2e.test.js`, `tests/browser/two-accounts.e2e.test.js` |
+| `RadarStore` | [`packages/radar-domain`](../../packages/radar-domain/src/index.ts) | `RadarRepository` (pipeline Redis + script Lua) consumido por `apps/api` y `apps/radar` | `packages/radar-domain/tests`, `radar.e2e.test.js` |
+| `IFeedRepository` y `SqlQueryable` | [`packages/feed-domain`](../../packages/feed-domain/src/index.ts) | `PgFeedRepository` y `PgAuthorMetaAdapter` sin dependencia de ejecución de `pg` ni `express` | `packages/feed-domain/tests`, `feed.e2e.test.js` |
 
-## Qué enseñan estos diagramas
+---
 
-| Observación | Dónde se ve |
-|---|---|
-| El flujo sigue el camino middleware, controlador, servicio, repositorio | Todas las secuencias |
-| Las reglas atómicas viven en el almacén o en el repositorio | Script Lua y transacción de confirmación |
-| La identidad llega resuelta desde el token | `req.user` en Radar y carpooling |
-| La frontera de Radar es HTTP y clave pública; no comparte código con la API | Secuencia A3 |
-| La frontera de Feed es HTTP y clave pública, pero **sí comparte código** con la API: su dominio es un paquete común, y eso es lo que impide que los dos modos divierjan | Sección E y [C3 · servicio Feed](Nivel3-Diagrama-de-Componentes.md#diagrama-del-servicio-feed) |
+## 2. Secuencia A · Campus Radar: consenso atómico con script Lua
 
-**Nivel anterior:** [C3 · Componentes](Nivel3-Diagrama-de-Componentes.md) · **Trazabilidad:** [Requisito a código](07-trazabilidad-c4.md)
+`POST /api/v1/radar/report` procesa el voto en una única evaluación atómica dentro de Redis (`EVAL`), garantizando que un mismo estudiante no duplique su voto y que el estado público solo cambie al alcanzar 3 cuentas distintas en la ventana de 15 minutos.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Estudiante (@unsch.edu.pe)
+    participant W as CampusRadar.tsx
+    participant G as requireAuth + requireTerms
+    participant C as RadarController
+    participant S as RadarService (@social-unsch/radar-domain)
+    participant R as RadarRepository
+    participant D as Redis (Upstash / Local)
+
+    U->>W: Selecciona estado en pabellón o servicio
+    W->>G: POST /api/v1/radar/report (Bearer RS256)
+    G->>C: req.user verificado
+    C->>S: submitReport(node, status, userId)
+    S->>R: submitReport(node, status, userId, sets)
+    R->>D: EVAL luaVoteScript (SREM previos, SADD actual, SCARD, EXPIRE 900s)
+    alt SCARD >= 3 (Consenso alcanzado)
+        D->>D: HSET radar:{node}:status + EXPIRE 900s
+        D-->>R: [1, votos, "Consenso alcanzado"]
+        C-->>W: 200 { updated: true, current_votes }
+    else SCARD < 3 (Aún sin consenso)
+        D-->>R: [0, votos, "Voto registrado"]
+        C-->>W: 200 { updated: false, current_votes }
+    end
+```
+
+---
+
+## 3. Secuencia B · Caché de catálogos: Cache-Aside, Single-Flight y Fallback
+
+Resuelve `P-23` y `P-30`: elimina la carrera de arranque comprobando `client.status === 'ready'`, agrupa peticiones concurrentes idénticas en una sola promesa en vuelo (*single-flight*) para evitar estampidas sobre PostgreSQL y abre el cortacircuitos durante `10 s` tras `3` fallos consecutivos de Redis.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant W as Cliente Web (useCatalogs)
+    participant C as CatalogsController
+    participant K as RedisCacheProvider
+    participant R as Redis
+    participant P as PostgreSQL (pg.Pool)
+
+    W->>C: GET /api/v1/catalogs
+    C->>K: readThrough("cache:catalogs:v1:all", 300, loader)
+    alt Cortacircuitos cerrado y Redis ready
+        K->>R: GET cache:catalogs:v1:all
+        alt Cache HIT
+            R-->>K: JSON serializado
+            K-->>C: Datos desde Redis (0 consultas a PG)
+            C-->>W: 200 OK
+        else Cache MISS (con coalescencia Single-Flight)
+            R-->>K: null
+            K->>P: 3 SELECT en paralelo (faculties, schools, pavilions)
+            P-->>K: Filas institucionales
+            K->>R: SET cache:catalogs:v1:all EX 300
+            K-->>C: Datos frescos
+            C-->>W: 200 OK
+        else Error o timeout en Redis
+            K->>K: Incrementa fallos / abre Circuit Breaker (10s si >= 3) + fallbacks++
+            K->>P: Fallback transparente (3 SELECT)
+            P-->>K: Filas institucionales
+            K-->>C: Datos desde PostgreSQL sin error HTTP
+            C-->>W: 200 OK
+        end
+    else Cortacircuitos abierto o Redis conectando
+        K->>P: Lectura directa (fallbacks++)
+        P-->>K: Filas institucionales
+        K-->>C: Datos desde PostgreSQL
+        C-->>W: 200 OK
+    end
+```
+
+---
+
+## 4. Secuencia C · Subida de imagen comprimida a WebP y firma HMAC
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Usuario A
+    participant W as Navegador (optimizeImageBeforeUpload)
+    participant M as MediaController / MediaService
+    participant P as PostgreSQL (media_objects)
+    participant S as SupabaseStorageProvider
+    actor B as Usuario B
+
+    A->>W: Adjunta fotografía PNG/JPEG de alta resolución
+    W->>W: Redimensiona (<=1600px) y codifica a WebP en Canvas
+    W->>M: POST /api/v1/media/upload-intent (filename, mimeType, sizeBytes)
+    M->>P: pg_advisory_xact_lock + verifica cuota usuario (25MB) y global (800MB)
+    P-->>M: Reserva creada (status = pending)
+    M-->>W: 201 { mediaId, uploadUrl }
+    W->>M: PUT /api/v1/media/:id/upload (bytes binarios WebP)
+    M->>M: Inspecciona magic bytes reales (RIFF....WEBP)
+    M->>S: putObject("social-unsch-media", storageKey, bytes, "image/webp")
+    S-->>M: 200 almacenado en bucket privado
+    M->>P: UPDATE media_objects SET status = 'ready', sha256 = ...
+    W->>M: POST /api/v1/feed (content, mediaIds: [mediaId])
+    B->>M: GET /api/v1/feed -> recibe URL firmada /api/v1/media/:id/content?expires=...&sig=HMAC
+    B->>M: GET /api/v1/media/:id/content?sig=...
+    M->>S: getObject con service_role
+    M-->>B: 200 image/webp (Cache-Control: private, max-age=300; CORP: cross-origin)
+```
+
+---
+
+## 5. Secuencia D · Carpooling: control transaccional del último asiento
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor D as Conductor (Usuario A)
+    participant C as CarpoolingService / Repository
+    participant P as PostgreSQL
+
+    D->>C: PATCH /api/v1/carpooling/:routeId/requests/:reqId (action: accept)
+    C->>P: BEGIN
+    C->>P: SELECT available_seats, driver_id, status FROM carpooling_routes WHERE id = $1 FOR UPDATE
+    C->>P: SELECT status, passenger_id FROM carpooling_requests WHERE id = $2 FOR UPDATE
+    alt available_seats >= 1 y solicitud pendiente
+        C->>P: UPDATE carpooling_requests SET status = 'accepted'
+        C->>P: UPDATE carpooling_routes SET available_seats = available_seats - 1
+        C->>P: COMMIT
+        C-->>D: 200 Reserva confirmada (sin sobreventa posible)
+    else available_seats == 0 (otro pasajero obtuvo el último asiento)
+        C->>P: ROLLBACK
+        C-->>D: 409 / 400 ERR_CARPOOLING_NO_SEATS_AVAILABLE
+    end
+```
+
+---
+
+## 6. Secuencia E · Chat privado en tiempo real (`/ws/chat`) e idempotencia
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor A as Usuario A
+    participant WSA as Cliente WS A
+    participant HUB as ChatWebSocketServer + ChatService
+    participant PG as PostgreSQL (chat_messages)
+    participant WSB as Cliente WS B
+    actor B as Usuario B
+
+    WSA->>HUB: Conexión WSS /ws/chat + trama { type: "auth", token: JWT_RS256 }
+    HUB->>HUB: Verifica firma RS256 y programa expiración exacta del socket (exp -> close 4401)
+    HUB-->>WSA: { type: "auth:ok", userId }
+    A->>WSA: Envía mensaje con client_message_id (UUID)
+    WSA->>HUB: { type: "message:send", conversationId, content, clientMessageId }
+    HUB->>PG: Verifica membresía 1:1, ausencia de bloqueo e INSERT ON CONFLICT (conversation_id, sender_id, client_message_id)
+    PG-->>HUB: Fila persistida (deduplicated: false o true)
+    HUB-->>WSA: ACK { type: "message:ack", message, deduplicated }
+    HUB-->>WSB: Push { type: "message:new", message }
+    WSB-->>B: Renderiza mensaje instantáneamente sin duplicados
+```
+
+> **Nota sobre corrección de deuda histórica:** la sensibilidad a mayúsculas en el correo electrónico mencionada en la revisión temprana del `2026-10-30` (`DT-47` / `P-17`) fue **corregida** en `auth.validators.ts` y `auth.repository.ts` (`.trim().toLowerCase()` + `LOWER(u.email)`), cubierta por pruebas unitarias y reales.
+
+**Nivel anterior:** [C3 · Componentes](Nivel3-Diagrama-de-Componentes.md) · **Trazabilidad:** [Trazabilidad C4](07-trazabilidad-c4.md) · **Las 10 secuencias completas:** [03 · Arquitectura final](../09-entrega-final/03-arquitectura-final.md)
 
 [← Guía del modelo C4](README.md) · [← Índice](../README.md)

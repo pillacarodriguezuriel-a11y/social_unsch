@@ -14,6 +14,7 @@ import { DependencyCheck } from '../../src/health/health.routes';
 import { createLocalRadarModule, LocalRadarDependencies, RadarModule } from '../../src/modules/radar/radar.module';
 import { createFeedRouter } from '../../src/modules/feed/feed.module';
 import { pool } from '../../src/config/database';
+import { CacheProvider } from '../../src/shared/cache/cache.provider';
 
 export interface FakeRedis {
   pipeline: jest.Mock;
@@ -37,6 +38,7 @@ export interface TestAppOptions {
   allowedOrigins?: string[];
   trustProxy?: number | boolean;
   rateLimitEnabled?: boolean;
+  cache?: CacheProvider;
 }
 
 export function createTestApp(options: TestAppOptions = {}): Application {
@@ -48,5 +50,6 @@ export function createTestApp(options: TestAppOptions = {}): Application {
     allowedOrigins: options.allowedOrigins,
     trustProxy: options.trustProxy,
     rateLimitEnabled: options.rateLimitEnabled,
+    cache: options.cache,
   });
 }

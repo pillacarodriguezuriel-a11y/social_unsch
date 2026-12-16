@@ -63,9 +63,9 @@ export function ProfileSplitCard({ profile }: ProfileSplitCardProps) {
   const matched = new Set((profile.matched_skills || []).map((s) => s.toLowerCase().trim()));
 
   return (
-    <div className="bg-white border border-secondary/15 rounded-3xl overflow-hidden shadow-sm grid grid-cols-1 md:grid-cols-5 min-h-[400px] text-left">
+    <div className="bg-white border border-secondary/15 rounded-3xl overflow-hidden shadow-sm grid grid-cols-1 md:grid-cols-5 min-h-[400px] text-left min-w-0">
       {/* Panel Izquierdo: Ficha del Perfil del Estudiante */}
-      <div className="md:col-span-2 bg-surface/35 p-6 flex flex-col justify-between border-b md:border-b-0 md:border-r border-secondary/15 relative gap-4">
+      <div className="md:col-span-2 bg-surface/35 p-6 flex flex-col justify-between border-b md:border-b-0 md:border-r border-secondary/15 relative gap-4 min-w-0">
         {/* Badge de Afinidad */}
         <div className="flex justify-end">
           <span
@@ -126,7 +126,7 @@ export function ProfileSplitCard({ profile }: ProfileSplitCardProps) {
       </div>
 
       {/* Panel Derecho: Propuesta del Proyecto y Habilidades Reales */}
-      <div className="md:col-span-3 p-6 flex flex-col justify-between bg-white gap-5">
+      <div className="md:col-span-3 p-6 flex flex-col justify-between bg-white gap-5 min-w-0">
         <div className="flex flex-col gap-2.5">
           <span className="text-[10px] font-black tracking-widest text-secondary uppercase">
             {getProjectTypeLabel(profile.project_type)}

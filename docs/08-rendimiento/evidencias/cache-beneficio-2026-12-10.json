@@ -1,0 +1,301 @@
+{
+  "generadoEn": "2026-12-10T14:53:24.436Z",
+  "git": {
+    "commit": "59d89131f319d855f55f7c8f8637cfd3851f5d80",
+    "commitCorto": "59d8913",
+    "rama": "feat/ui-sticky-radar-panel"
+  },
+  "maquina": {
+    "plataforma": "win32 10.0.26300",
+    "cpuModelo": "12th Gen Intel(R) Core(TM) i5-12450H",
+    "cpuNucleosLogicos": 12,
+    "node": "v24.11.1"
+  },
+  "configuracion": {
+    "tasas": [
+      50,
+      100,
+      200
+    ],
+    "duracion": "40s",
+    "cuentas": 3
+  },
+  "metodo": "Tasa de llegada constante sobre GET /api/v1/catalogs, misma pila y mismo volumen, alternando CACHE_ENABLED. Se descartan los primeros segundos con un calentamiento explícito.",
+  "conCache": [
+    {
+      "tasaObjetivo": 50,
+      "cacheActiva": true,
+      "umbralesCumplidos": true,
+      "metricas": {
+        "solicitudes": 2001,
+        "rpsLogrado": 50.019,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 1.877,
+          "p50": 1.799,
+          "p90": 2.445,
+          "p95": 2.867,
+          "p99": 6.059,
+          "max": 13.848
+        }
+      },
+      "recursosApi": {
+        "muestras": 40,
+        "cpuPctMedia": 5.74,
+        "rssMbMedia": 84.92,
+        "bucleEventosP95MsMax": 20.382
+      },
+      "postgres": {
+        "muestras": 20,
+        "conexionesMedia": 1.35,
+        "conexionesMax": 3,
+        "conexionesActivasMedia": 0
+      },
+      "cacheDelta": {
+        "aciertos": 2001,
+        "fallos": 0,
+        "errores": 0,
+        "omitidas": 0
+      }
+    },
+    {
+      "tasaObjetivo": 100,
+      "cacheActiva": true,
+      "umbralesCumplidos": true,
+      "metricas": {
+        "solicitudes": 4000,
+        "rpsLogrado": 99.998,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 1.579,
+          "p50": 1.567,
+          "p90": 2.107,
+          "p95": 2.393,
+          "p99": 5.505,
+          "max": 9.507
+        }
+      },
+      "recursosApi": {
+        "muestras": 40,
+        "cpuPctMedia": 7.42,
+        "rssMbMedia": 127.13,
+        "bucleEventosP95MsMax": 18.235
+      },
+      "postgres": {
+        "muestras": 20,
+        "conexionesMedia": 0,
+        "conexionesMax": 0,
+        "conexionesActivasMedia": 0
+      },
+      "cacheDelta": {
+        "aciertos": 4000,
+        "fallos": 0,
+        "errores": 0,
+        "omitidas": 0
+      }
+    },
+    {
+      "tasaObjetivo": 200,
+      "cacheActiva": true,
+      "umbralesCumplidos": true,
+      "metricas": {
+        "solicitudes": 8001,
+        "rpsLogrado": 200.013,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 1.362,
+          "p50": 1.118,
+          "p90": 1.805,
+          "p95": 2.198,
+          "p99": 4.745,
+          "max": 11.89
+        }
+      },
+      "recursosApi": {
+        "muestras": 40,
+        "cpuPctMedia": 14.53,
+        "rssMbMedia": 182.88,
+        "bucleEventosP95MsMax": 15.925
+      },
+      "postgres": {
+        "muestras": 20,
+        "conexionesMedia": 0,
+        "conexionesMax": 0,
+        "conexionesActivasMedia": 0
+      },
+      "cacheDelta": {
+        "aciertos": 8001,
+        "fallos": 0,
+        "errores": 0,
+        "omitidas": 0
+      }
+    }
+  ],
+  "sinCache": [
+    {
+      "tasaObjetivo": 50,
+      "cacheActiva": false,
+      "umbralesCumplidos": true,
+      "metricas": {
+        "solicitudes": 2001,
+        "rpsLogrado": 50.021,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 3.075,
+          "p50": 2.419,
+          "p90": 4.519,
+          "p95": 6.239,
+          "p99": 12.559,
+          "max": 54.479
+        }
+      },
+      "recursosApi": {
+        "muestras": 40,
+        "cpuPctMedia": 5.85,
+        "rssMbMedia": 70.6,
+        "bucleEventosP95MsMax": 20.464
+      },
+      "postgres": {
+        "muestras": 20,
+        "conexionesMedia": 4.65,
+        "conexionesMax": 6,
+        "conexionesActivasMedia": 0
+      },
+      "cacheDelta": null
+    },
+    {
+      "tasaObjetivo": 100,
+      "cacheActiva": false,
+      "umbralesCumplidos": true,
+      "metricas": {
+        "solicitudes": 4001,
+        "rpsLogrado": 100.02,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 1.964,
+          "p50": 1.785,
+          "p90": 2.331,
+          "p95": 2.701,
+          "p99": 6.753,
+          "max": 20.826
+        }
+      },
+      "recursosApi": {
+        "muestras": 40,
+        "cpuPctMedia": 8.27,
+        "rssMbMedia": 74.67,
+        "bucleEventosP95MsMax": 16.941
+      },
+      "postgres": {
+        "muestras": 20,
+        "conexionesMedia": 5.7,
+        "conexionesMax": 6,
+        "conexionesActivasMedia": 0
+      },
+      "cacheDelta": null
+    },
+    {
+      "tasaObjetivo": 200,
+      "cacheActiva": false,
+      "umbralesCumplidos": true,
+      "metricas": {
+        "solicitudes": 8001,
+        "rpsLogrado": 200.014,
+        "iteracionesDescartadas": 0,
+        "tasaErrorPct": 0,
+        "latenciaMs": {
+          "media": 1.538,
+          "p50": 1.569,
+          "p90": 1.862,
+          "p95": 2.202,
+          "p99": 5.115,
+          "max": 12.521
+        }
+      },
+      "recursosApi": {
+        "muestras": 40,
+        "cpuPctMedia": 14.56,
+        "rssMbMedia": 78.93,
+        "bucleEventosP95MsMax": 16.13
+      },
+      "postgres": {
+        "muestras": 20,
+        "conexionesMedia": 5.85,
+        "conexionesMax": 6,
+        "conexionesActivasMedia": 0.2
+      },
+      "cacheDelta": null
+    }
+  ],
+  "comparacion": [
+    {
+      "tasa": 50,
+      "conCache": {
+        "p95": 2.867,
+        "p50": 1.799,
+        "cpuPct": 5.74,
+        "conexionesPgMedia": 1.35,
+        "aciertos": 2001,
+        "fallos": 0
+      },
+      "sinCache": {
+        "p95": 6.239,
+        "p50": 2.419,
+        "cpuPct": 5.85,
+        "conexionesPgMedia": 4.65
+      },
+      "reduccionP95Pct": 54,
+      "reduccionP50Pct": 25.6,
+      "reduccionCpuPct": 1.9,
+      "reduccionConexionesPgPct": 71
+    },
+    {
+      "tasa": 100,
+      "conCache": {
+        "p95": 2.393,
+        "p50": 1.567,
+        "cpuPct": 7.42,
+        "conexionesPgMedia": 0,
+        "aciertos": 4000,
+        "fallos": 0
+      },
+      "sinCache": {
+        "p95": 2.701,
+        "p50": 1.785,
+        "cpuPct": 8.27,
+        "conexionesPgMedia": 5.7
+      },
+      "reduccionP95Pct": 11.4,
+      "reduccionP50Pct": 12.2,
+      "reduccionCpuPct": 10.3,
+      "reduccionConexionesPgPct": 100
+    },
+    {
+      "tasa": 200,
+      "conCache": {
+        "p95": 2.198,
+        "p50": 1.118,
+        "cpuPct": 14.53,
+        "conexionesPgMedia": 0,
+        "aciertos": 8001,
+        "fallos": 0
+      },
+      "sinCache": {
+        "p95": 2.202,
+        "p50": 1.569,
+        "cpuPct": 14.56,
+        "conexionesPgMedia": 5.85
+      },
+      "reduccionP95Pct": 0.2,
+      "reduccionP50Pct": 28.7,
+      "reduccionCpuPct": 0.2,
+      "reduccionConexionesPgPct": 100
+    }
+  ],
+  "notaRecalculo": "Los campos reduccion* se recalcularon el 2026-12-10 con la fórmula corregida de scripts/run-cache-benchmark.js (antes devolvía null cuando el valor con caché era 0). Las mediciones crudas no se modificaron."
+}

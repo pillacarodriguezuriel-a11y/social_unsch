@@ -301,9 +301,9 @@ export default function MatchmakingPage() {
   };
 
   return (
-    <div className="flex flex-col gap-6 max-w-5xl mx-auto">
+    <div className="flex flex-col gap-6 max-w-5xl mx-auto min-w-0 w-full">
       {/* Cabecera */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 border-b border-secondary/15 pb-4">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-secondary/15 pb-4">
         <div className="text-left flex flex-col gap-1">
           <h1 className="text-xl font-black text-primary flex items-center gap-2 tracking-tight">
             <Users className="w-6 h-6 text-primary" />
@@ -315,7 +315,7 @@ export default function MatchmakingPage() {
         </div>
 
         {/* Pestañas */}
-        <div className="flex gap-1.5 bg-white border border-secondary/15 p-1 rounded-xl self-start">
+        <div className="flex flex-wrap gap-1.5 bg-white border border-secondary/15 p-1 rounded-xl self-start shrink-0">
           {[
             { id: 'discover', label: 'Descubrir' },
             { id: 'profile', label: ownProfile ? 'Mi Perfil' : 'Crear Perfil' },
@@ -346,14 +346,14 @@ export default function MatchmakingPage() {
       )}
 
       {!ownProfile && activeTab === 'discover' && (
-        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="text-xs text-amber-900 font-medium">
+        <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="text-xs text-amber-900 font-medium min-w-0">
             <strong className="font-black">Aún no declaraste tus habilidades:</strong> Crea tu perfil de colaboración para recibir coincidencias reales y permitir que otros te encuentren.
           </div>
           <Button
             type="button"
             onClick={() => setActiveTab('profile')}
-            className="w-auto py-2 px-4 text-xs shrink-0"
+            className="w-auto self-start lg:self-center py-2 px-4 text-xs shrink-0"
           >
             Configurar mi perfil
           </Button>
@@ -362,7 +362,7 @@ export default function MatchmakingPage() {
 
       {/* TAB 1: DESCUBRIMIENTO */}
       {activeTab === 'discover' && (
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 min-w-0">
           <MatchmakingFilters onFiltersChange={setFilters} />
 
           {loading ? (
@@ -390,7 +390,7 @@ export default function MatchmakingPage() {
           )}
 
           {/* Paginación real */}
-          <div className="flex items-center justify-between bg-white border border-secondary/15 rounded-xl px-4 py-2.5 text-xs font-bold text-neutral-gray">
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-secondary/15 rounded-xl px-4 py-2.5 text-xs font-bold text-neutral-gray">
             <span>
               Página {pagination.page} · {pagination.total} perfil(es) disponibles
             </span>

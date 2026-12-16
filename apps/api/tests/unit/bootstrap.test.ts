@@ -41,18 +41,50 @@ beforeEach(() => {
 });
 
 describe('createAppResources', () => {
-  it('en modo local crea un único cliente Redis con la URL configurada', () => {
-    createAppResources(loadServerConfig({ ...env, REDIS_URL: 'redis://cache.local:6380' }));
+  it('en modo local crea un único cliente Redis, compartido por el radar y la caché', () => {
+    const resources = createAppResources(loadServerConfig({ ...env, REDIS_URL: 'redis://cache.local:6380' }));
     expect(mockCreateRedisClient).toHaveBeenCalledTimes(1);
     expect(mockCreateRedisClient).toHaveBeenCalledWith('redis://cache.local:6380');
+    // La caché reutiliza el cliente del radar para no gastar una segunda conexión del plan gratuito.
+    expect(resources.deps.cache?.driverName).toBe('redis');
   });
 
-  it('en modo proxy no abre Redis', () => {
+  it('en modo proxy con la caché desactivada no abre Redis', () => {
+    process.env.CACHE_ENABLED = 'false';
+    try {
+      const resources = createAppResources(
+        loadServerConfig({ ...env, RADAR_MODE: 'proxy', RADAR_PROXY_TARGET: 'http://127.0.0.1:9' })
+      );
+      expect(mockCreateRedisClient).not.toHaveBeenCalled();
+      expect(resources.deps.radar.mode).toBe('proxy');
+      expect(resources.deps.cache?.driverName).toBe('disabled');
+      expect(resources.deps.cache?.enabled).toBe(false);
+      return expect(resources.warmup?.()).resolves.toBeUndefined();
+    } finally {
+      delete process.env.CACHE_ENABLED;
+    }
+  });
+
+  it('en modo proxy con la caché activa abre un único cliente Redis solo para la caché', async () => {
     const resources = createAppResources(
       loadServerConfig({ ...env, RADAR_MODE: 'proxy', RADAR_PROXY_TARGET: 'http://127.0.0.1:9' })
     );
-    expect(mockCreateRedisClient).not.toHaveBeenCalled();
+    expect(mockCreateRedisClient).toHaveBeenCalledTimes(1);
     expect(resources.deps.radar.mode).toBe('proxy');
+    expect(resources.deps.cache?.driverName).toBe('redis');
+    // El cliente propio de la caché se cierra con el resto de los recursos.
+    await resources.close();
+    expect(mockRedisClient.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it('CATALOG_CACHE_TTL_SECONDS configura el TTL de la caché', () => {
+    process.env.CATALOG_CACHE_TTL_SECONDS = '900';
+    try {
+      const resources = createAppResources(loadServerConfig(env));
+      expect(resources.deps.cache?.ttlSeconds).toBe(900);
+    } finally {
+      delete process.env.CATALOG_CACHE_TTL_SECONDS;
+    }
   });
 
   it('en FEED_MODE=proxy monta el router del proxy de feed y registra close()', async () => {

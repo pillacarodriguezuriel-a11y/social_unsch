@@ -18,6 +18,9 @@ export async function startServer(
   createResources: (config: ServerConfig) => AppResources = createAppResources
 ): Promise<RunningServer> {
   const resources = createResources(config);
+  if (resources.warmup) {
+    await resources.warmup();
+  }
   const app = createApp(resources.deps);
 
   let server: Server;

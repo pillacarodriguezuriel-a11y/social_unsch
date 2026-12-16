@@ -92,7 +92,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
   );
 
   return (
-    <div className="bg-white border border-secondary/15 rounded-2xl p-5 shadow-sm flex flex-col gap-4">
+    <div className="bg-white border border-secondary/15 rounded-2xl p-5 shadow-sm flex flex-col gap-4 min-w-0 overflow-x-clip">
       <div className="flex items-center justify-between border-b border-secondary/10 pb-3">
         <div className="flex items-center gap-2">
           <Filter className="w-4 h-4 text-primary" />
@@ -115,9 +115,9 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
         )}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5 min-w-0">
         {/* Facultad real */}
-        <div className="flex flex-col gap-1.5 text-left">
+        <div className="flex flex-col gap-1.5 text-left min-w-0">
           <label htmlFor="mm-filter-faculty" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
             Facultad
           </label>
@@ -131,7 +131,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
               setSchoolId('');
               emitChange({ facultyId: val, schoolId: '' });
             }}
-            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
+            className="w-full min-w-0 max-w-full truncate text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
           >
             <option value="">Todas las facultades</option>
             {(catalog?.faculties || []).map((f) => (
@@ -143,7 +143,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
         </div>
 
         {/* Escuela profesional real */}
-        <div className="flex flex-col gap-1.5 text-left">
+        <div className="flex flex-col gap-1.5 text-left min-w-0">
           <label htmlFor="mm-filter-school" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
             Escuela Profesional
           </label>
@@ -156,7 +156,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
               setSchoolId(val);
               emitChange({ schoolId: val });
             }}
-            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
+            className="w-full min-w-0 max-w-full truncate text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
           >
             <option value="">Todas las escuelas</option>
             {availableSchools.map((s) => (
@@ -168,7 +168,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
         </div>
 
         {/* Tipo de proyecto */}
-        <div className="flex flex-col gap-1.5 text-left">
+        <div className="flex flex-col gap-1.5 text-left min-w-0">
           <label htmlFor="mm-filter-type" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
             Tipo de Proyecto
           </label>
@@ -180,7 +180,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
               setProjectType(val);
               emitChange({ projectType: val });
             }}
-            className="w-full text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
+            className="w-full min-w-0 max-w-full truncate text-xs font-bold text-primary bg-surface/50 border border-secondary/15 px-3 py-2.5 rounded-xl outline-none focus:border-primary"
           >
             <option value="">Todos los proyectos</option>
             {PROJECT_TYPES.map((pt) => (
@@ -192,7 +192,7 @@ export function MatchmakingFilters({ onFiltersChange }: MatchmakingFiltersProps)
         </div>
 
         {/* Autocompletado de habilidades persistentes */}
-        <div className="flex flex-col gap-1.5 text-left relative">
+        <div className="flex flex-col gap-1.5 text-left relative min-w-0">
           <label htmlFor="mm-filter-skills" className="text-[11px] font-bold text-neutral-gray uppercase tracking-wider">
             Habilidades (Catálogo Real)
           </label>

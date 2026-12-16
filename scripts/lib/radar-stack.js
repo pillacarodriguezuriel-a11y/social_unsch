@@ -10,10 +10,29 @@
 
 const { spawn, execFileSync } = require('child_process');
 const crypto = require('crypto');
+const fs = require('fs');
 const net = require('net');
 const path = require('path');
 
-const ROOT = path.resolve(__dirname, '..', '..');
+/**
+ * Raíz del repositorio en su forma canónica.
+ *
+ * `realpathSync.native` importa en Windows: la caché de módulos de Node se indexa por la ruta
+ * literal, que distingue mayúsculas de minúsculas. Si estos arneses arrancan los procesos con
+ * `d:\social_unsch` (minúscula) mientras los paquetes del monorepo se resuelven por enlace
+ * simbólico a `D:\social_unsch` (la forma real del sistema de archivos), Node carga **dos copias
+ * de `zod`**: la que parchea `extendZodWithOpenApi` y la que usan los esquemas de
+ * `@social-unsch/contracts`. El arranque falla entonces con «zodSchema.openapi is not a function»,
+ * según con qué forma de la ruta se haya invocado la prueba. Canonizar aquí lo evita de raíz.
+ */
+const ROOT = (() => {
+  const resuelto = path.resolve(__dirname, '..', '..');
+  try {
+    return fs.realpathSync.native(resuelto);
+  } catch {
+    return resuelto;
+  }
+})();
 const API_DIR = path.join(ROOT, 'apps', 'api');
 const RADAR_DIR = path.join(ROOT, 'apps', 'radar');
 

@@ -79,9 +79,12 @@ jobs:
       - name: Ejecutar pruebas reales del pool PostgreSQL de Feed
         run: npm run test:real:feed
 
+      - name: Verificar respaldo cifrado AES-256-GCM y restauración PostgreSQL (11 migraciones)
+        run: npm run test:backup
+
       - name: Eliminar contenedores de prueba
         if: always()
-        run: docker rm -f social_unsch_test_pg_etapa2 social_unsch_test_redis_etapa2 social_unsch_feed_real_pg || true
+        run: docker rm -f social_unsch_test_pg_etapa2 social_unsch_test_redis_etapa2 social_unsch_feed_real_pg social_unsch_backup_src_pg social_unsch_backup_dst_pg || true
 
   e2e-http:
     name: E2E HTTP de Radar y Feed con Infraestructura Real
@@ -124,6 +127,37 @@ jobs:
         if: always()
         run: docker rm -f social_unsch_e2e_pg social_unsch_e2e_redis social_unsch_e2e_feed_pg social_unsch_e2e_feed_redis || true
 
+  e2e-accounts:
+    name: E2E con Dos Cuentas Reales y Supabase Storage Real
+    runs-on: ubuntu-latest
+    needs: verify
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20.14.0
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.14.0'
+          cache: 'npm'
+
+      - name: Instalación limpia de dependencias
+        run: npm ci
+
+      - name: Ejecutar trayectos entre dos cuentas contra almacenamiento real
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run test:e2e:accounts 2>&1 | tee e2e-accounts.log || {
+            { grep -aE "AssertionError|falló|Error|expected|actual" e2e-accounts.log | grep -av "✖" | head -7
+              grep -a "^  ✖" e2e-accounts.log | head -3; } | sed 's/^/::error title=E2E Dos Cuentas::/'
+            exit 1
+          }
+
+      - name: Eliminar contenedores de prueba
+        if: always()
+        run: docker rm -f social_unsch_2cuentas_pg social_unsch_2cuentas_redis social_unsch_2cuentas_storage_pg social_unsch_2cuentas_storage_api || true
+
   browser-e2e:
     name: Trayectos Críticos en Navegador Real (Chromium)
     runs-on: ubuntu-latest
@@ -144,6 +178,11 @@ jobs:
       - name: Ejecutar trayectos críticos en Chrome del runner
         run: npm run test:browser
 
+      - name: Ejecutar suite E2E multi-cuenta en navegador con Supabase Storage y WebSocket
+        env:
+          SKIP_E2E_SCREENSHOTS: '1'
+        run: npm run test:browser:accounts
+
       - name: Eliminar contenedores de prueba
         if: always()
-        run: docker rm -f social_unsch_browser_pg social_unsch_browser_redis || true
+        run: docker rm -f social_unsch_browser_pg social_unsch_browser_redis social_unsch_browser_multi_pg social_unsch_browser_multi_redis social_unsch_bmulti_storage_pg social_unsch_bmulti_storage_api || true

@@ -94,14 +94,14 @@ export default function RegisterPage() {
 
       {/* Mensaje de éxito */}
       {successMessage && (
-        <div className="mb-4 text-xs font-bold text-green-700 bg-green-50 p-3 rounded-lg border border-green-200 text-left flex items-center gap-2">
+        <div role="status" className="mb-4 text-xs font-bold text-green-700 bg-green-50 p-3 rounded-lg border border-green-200 text-left flex items-center gap-2">
           ✅ {successMessage}
         </div>
       )}
 
       {/* Mensaje de error del servidor */}
       {serverError && (
-        <div className="mb-4 text-xs font-bold text-primary bg-primary/5 p-3 rounded-lg border border-primary/20 text-left">
+        <div role="alert" className="mb-4 text-xs font-bold text-primary bg-primary/5 p-3 rounded-lg border border-primary/20 text-left">
           ⚠️ {serverError}
         </div>
       )}
@@ -139,10 +139,11 @@ export default function RegisterPage() {
 
         {/* Selección de Rol */}
         <div className="w-full flex flex-col gap-1.5 text-left">
-          <label className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
+          <label htmlFor="register-role" className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
             Tipo de Usuario
           </label>
           <select
+            id="register-role"
             value={role}
             onChange={(e) => setRole(e.target.value as typeof role)}
             required
@@ -156,12 +157,13 @@ export default function RegisterPage() {
 
         {/* Selección de Escuela Profesional */}
         <div className="w-full flex flex-col gap-1.5 text-left">
-          <label className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
+          <label htmlFor="register-school" className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
             Escuela Profesional
           </label>
           <div className="relative flex items-center w-full">
             <GraduationCap className="absolute left-4 w-4 h-4 text-neutral-gray/60 pointer-events-none" />
             <select
+              id="register-school"
               value={schoolId}
               onChange={(e) => setSchoolId(e.target.value)}
               required
