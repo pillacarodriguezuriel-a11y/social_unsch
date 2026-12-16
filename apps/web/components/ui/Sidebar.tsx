@@ -134,7 +134,7 @@ export function Sidebar({ className = '', onNavigate }: SidebarProps) {
         )}
 
         {/* Navegación Core (Sección 3.1) */}
-        <nav className="flex flex-col gap-1 text-left">
+        <nav aria-label="Navegación principal" className="flex flex-col gap-1 text-left">
           {navItems.map((item) => {
             const isActive = pathname === item.href;
             return (
@@ -159,8 +159,9 @@ export function Sidebar({ className = '', onNavigate }: SidebarProps) {
       {/* Acciones del pie del Sidebar */}
       <div className="flex flex-col gap-1.5 border-t border-secondary/10 pt-4 text-left">
         <button
+          type="button"
           onClick={handleLogout}
-          className="flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold tracking-wide text-primary hover:bg-primary/5 transition-all text-left w-full cursor-pointer focus:outline-none"
+          className="flex items-center gap-3.5 px-4 py-3 rounded-xl text-sm font-bold tracking-wide text-primary hover:bg-primary/5 transition-all text-left w-full cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
         >
           <LogOut className="w-5 h-5" />
           Cerrar Sesión

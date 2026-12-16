@@ -16,8 +16,8 @@ export function Button({
   disabled,
   ...props
 }: ButtonProps) {
-  const baseStyles =
-    'relative w-full py-3.5 px-6 rounded-xl text-sm font-bold tracking-wide transition-all outline-none flex items-center justify-center gap-2 select-none shadow-sm active:scale-[0.99] cursor-pointer';
+  const hasBaseWidthOverride = /(?:^|\s)w-(?:auto|fit|max|min|\d+|\[)/.test(className);
+  const baseStyles = `relative ${hasBaseWidthOverride ? '' : 'w-full '}py-3.5 px-6 rounded-xl text-sm font-bold tracking-wide transition-all outline-none flex items-center justify-center gap-2 select-none shadow-sm active:scale-[0.99] cursor-pointer`;
 
   const variants = {
     primary:

@@ -90,8 +90,9 @@ export default function LoginPage() {
           rightIcon={
             <button
               type="button"
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
               onClick={() => setShowPassword(!showPassword)}
-              className="focus:outline-none text-neutral-gray/60 hover:text-primary transition-colors cursor-pointer"
+              className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 text-neutral-gray/60 hover:text-primary transition-colors cursor-pointer"
             >
               {showPassword ? (
                 <EyeOff className="w-4 h-4" />
@@ -105,7 +106,7 @@ export default function LoginPage() {
 
         {/* Mensaje de Error en Login */}
         {error && (
-          <div className="text-xs font-bold text-primary bg-primary/5 p-3 rounded-lg border border-primary/20 text-left">
+          <div role="alert" className="text-xs font-bold text-primary bg-primary/5 p-3 rounded-lg border border-primary/20 text-left">
             ⚠️ {error}
           </div>
         )}

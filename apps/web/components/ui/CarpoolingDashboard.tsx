@@ -634,7 +634,7 @@ export function CarpoolingDashboard() {
           <div className="bg-white rounded-2xl p-6 max-w-md w-full flex flex-col gap-4">
             <div className="flex justify-between items-center border-b border-secondary/10 pb-3">
               <h3 className="text-sm font-black text-primary">Publicar Viaje Compartido</h3>
-              <button type="button" onClick={() => setIsPublishOpen(false)} className="cursor-pointer">
+              <button type="button" aria-label="Cerrar formulario" onClick={() => setIsPublishOpen(false)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>

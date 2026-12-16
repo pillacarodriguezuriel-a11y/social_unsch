@@ -194,6 +194,8 @@ export default function SettingsPage() {
                 {profile.avatar_initials}
               </div>
               <button
+                type="button"
+                aria-label="Cambiar foto"
                 onClick={() => fileInputRef.current?.click()}
                 className="absolute -bottom-1 -right-1 bg-primary text-surface w-6 h-6 rounded-full flex items-center justify-center hover:bg-primary/90 transition-colors cursor-pointer shadow-md"
                 title="Cambiar foto"
@@ -212,10 +214,11 @@ export default function SettingsPage() {
           </div>
 
           {/* Tabs */}
-          <nav className="bg-white border border-secondary/15 rounded-2xl shadow-sm overflow-hidden">
+          <nav aria-label="Secciones de ajustes" className="bg-white border border-secondary/15 rounded-2xl shadow-sm overflow-hidden">
             {TABS.map((tab, i) => (
               <button
                 key={tab.id}
+                type="button"
                 onClick={() => setActiveTab(tab.id)}
                 className={`w-full flex items-center justify-between px-4 py-3 text-xs font-bold transition-all cursor-pointer text-left ${
                   i < TABS.length - 1 ? 'border-b border-secondary/10' : ''
@@ -268,11 +271,12 @@ export default function SettingsPage() {
 
                 {/* Escuela Profesional */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-neutral-gray uppercase tracking-wider flex items-center gap-1">
+                  <label htmlFor="settings-school" className="text-xs font-bold text-neutral-gray uppercase tracking-wider flex items-center gap-1">
                     <GraduationCap className="w-3.5 h-3.5" />
                     Escuela Profesional
                   </label>
                   <select
+                    id="settings-school"
                     value={profile.school_id ?? ''}
                     disabled={catalogStatus !== 'ready'}
                     onChange={(e) => {
@@ -299,10 +303,11 @@ export default function SettingsPage() {
 
                 {/* Ciclo académico */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
+                  <label htmlFor="settings-cycle" className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
                     Ciclo Académico Actual
                   </label>
                   <select
+                    id="settings-cycle"
                     value={profile.academic_cycle}
                     onChange={(e) => setProfile({ ...profile, academic_cycle: parseInt(e.target.value, 10) })}
                     className="w-full px-4 py-3 text-sm font-medium bg-white border border-secondary/40 text-primary rounded-xl outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary appearance-none cursor-pointer"
@@ -316,10 +321,11 @@ export default function SettingsPage() {
 
                 {/* Bio */}
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
+                  <label htmlFor="settings-bio" className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
                     Descripción / Bio Pública
                   </label>
                   <textarea
+                    id="settings-bio"
                     rows={3}
                     maxLength={300}
                     placeholder="Cuéntale a la comunidad sobre ti, tus proyectos o habilidades..."
@@ -382,6 +388,10 @@ export default function SettingsPage() {
                       <span className="text-[10px] text-neutral-gray font-medium leading-relaxed">{item.desc}</span>
                     </div>
                     <button
+                      type="button"
+                      role="switch"
+                      aria-checked={privacy[item.key]}
+                      aria-label={item.title}
                       onClick={() => setPrivacy({ ...privacy, [item.key]: !privacy[item.key] })}
                       className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 cursor-pointer mt-0.5 ${
                         privacy[item.key] ? 'bg-primary' : 'bg-neutral-gray/30'
@@ -428,6 +438,10 @@ export default function SettingsPage() {
                       <span className="text-[10px] text-neutral-gray font-medium leading-relaxed">{item.desc}</span>
                     </div>
                     <button
+                      type="button"
+                      role="switch"
+                      aria-checked={notifs[item.key]}
+                      aria-label={item.title}
                       onClick={() => setNotifs({ ...notifs, [item.key]: !notifs[item.key] })}
                       className={`relative w-10 h-5 rounded-full transition-colors flex-shrink-0 cursor-pointer mt-0.5 ${
                         notifs[item.key] ? 'bg-primary' : 'bg-neutral-gray/30'
@@ -471,7 +485,12 @@ export default function SettingsPage() {
                     onChange={(e) => setNewPassword(e.target.value)}
                     leftIcon={<Lock className="w-4 h-4 text-neutral-gray/60" />}
                     rightIcon={
-                      <button type="button" onClick={() => setShowPass(!showPass)} className="focus:outline-none text-neutral-gray/60 hover:text-primary cursor-pointer">
+                      <button
+                        type="button"
+                        aria-label={showPass ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                        onClick={() => setShowPass(!showPass)}
+                        className="rounded-md focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 text-neutral-gray/60 hover:text-primary cursor-pointer"
+                      >
                         {showPass ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                       </button>
                     }

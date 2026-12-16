@@ -1,4 +1,4 @@
-import React, { ForwardedRef, forwardRef } from 'react';
+import React, { ForwardedRef, forwardRef, useId } from 'react';
 
 export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> {
   label?: string;
@@ -14,13 +14,20 @@ export interface InputProps extends React.InputHTMLAttributes<HTMLInputElement> 
  */
 const Input = forwardRef(
   (
-    { label, error, helperText, leftIcon, rightIcon, className = '', ...props }: InputProps,
+    { label, error, helperText, leftIcon, rightIcon, className = '', id, ...props }: InputProps,
     ref: ForwardedRef<HTMLInputElement>
   ) => {
+    const generatedId = useId();
+    const inputId = id ?? generatedId;
+    const helperId = helperText ? `${inputId}-helper` : undefined;
+
     return (
       <div className="w-full flex flex-col gap-1.5 text-left">
         {label && (
-          <label className="text-xs font-bold text-neutral-gray uppercase tracking-wider">
+          <label
+            htmlFor={inputId}
+            className="text-xs font-bold text-neutral-gray uppercase tracking-wider"
+          >
             {label}
           </label>
         )}
@@ -31,7 +38,10 @@ const Input = forwardRef(
             </div>
           )}
           <input
+            id={inputId}
             ref={ref}
+            aria-invalid={error || undefined}
+            aria-describedby={helperId}
             className={`w-full px-4 py-3 text-sm font-medium bg-white border ${
               error
                 ? 'border-primary focus:ring-primary/20 focus:border-primary'
@@ -48,7 +58,10 @@ const Input = forwardRef(
           )}
         </div>
         {helperText && (
-          <span className={`text-xs font-semibold ${error ? 'text-primary' : 'text-neutral-gray/70'}`}>
+          <span
+            id={helperId}
+            className={`text-xs font-semibold ${error ? 'text-primary' : 'text-neutral-gray/70'}`}
+          >
             {helperText}
           </span>
         )}

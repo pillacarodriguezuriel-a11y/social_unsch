@@ -145,8 +145,16 @@ export default function RadarPage() {
             {CAMPUS_SPOTS.map((spot) => (
               <div
                 key={spot.id}
+                role="button"
+                tabIndex={0}
                 onClick={() => setSelectedSpot(spot)}
-                className="bg-white border border-secondary/15 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-primary/20 transition-all cursor-pointer group"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedSpot(spot);
+                  }
+                }}
+                className="bg-white border border-secondary/15 rounded-2xl overflow-hidden shadow-sm hover:shadow-md hover:border-primary/20 transition-all cursor-pointer group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               >
                 {/* Imagen del espacio */}
                 <div className="relative w-full h-36 overflow-hidden">
@@ -209,6 +217,9 @@ export default function RadarPage() {
           onClick={() => setSelectedSpot(null)}
         >
           <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="radar-spot-modal-title"
             className="bg-white rounded-3xl overflow-hidden shadow-xl max-w-md w-full"
             onClick={(e) => e.stopPropagation()}
           >
@@ -221,13 +232,15 @@ export default function RadarPage() {
               />
               <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
               <button
+                type="button"
+                aria-label="Cerrar detalle del espacio"
                 onClick={() => setSelectedSpot(null)}
-                className="absolute top-3 right-3 bg-white/20 backdrop-blur-sm text-white w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer"
+                className="absolute top-3 right-3 bg-white/20 backdrop-blur-sm text-white w-7 h-7 rounded-full flex items-center justify-center hover:bg-white/30 transition-colors cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
                 ✕
               </button>
               <div className="absolute bottom-3 left-4">
-                <h2 className="text-white font-black text-base">{selectedSpot.name}</h2>
+                <h2 id="radar-spot-modal-title" className="text-white font-black text-base">{selectedSpot.name}</h2>
                 <span className={`text-[9px] font-bold px-2 py-0.5 border rounded-full ${getCategoryStyle(selectedSpot.category)}`}>
                   {getCategoryLabel(selectedSpot.category)}
                 </span>

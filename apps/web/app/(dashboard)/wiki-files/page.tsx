@@ -523,6 +523,7 @@ export default function WikiFilesPage() {
                       <td className="py-3.5 px-4 text-center">
                         <button
                           type="button"
+                          aria-label={`Votar por ${file.title}`}
                           onClick={() => handleVote(file.id)}
                           className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full border text-xs font-bold cursor-pointer ${
                             file.voted_by_me
@@ -622,7 +623,7 @@ export default function WikiFilesPage() {
               <h3 className="text-sm font-black text-primary">
                 {editingFile ? 'Editar Metadatos del Documento' : 'Subir Aporte Académico'}
               </h3>
-              <button type="button" onClick={() => setIsModalOpen(false)} className="cursor-pointer">
+              <button type="button" aria-label="Cerrar formulario" onClick={() => setIsModalOpen(false)} className="cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>

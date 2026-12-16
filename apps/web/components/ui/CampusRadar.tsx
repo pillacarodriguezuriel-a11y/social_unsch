@@ -254,7 +254,13 @@ export function CampusRadar() {
           <Radio className="w-4 h-4 text-primary" />
           Campus Radar
         </h3>
-        <button onClick={fetchRadarStatus} className="text-neutral-gray hover:text-primary transition-colors focus:outline-none">
+        <button
+          type="button"
+          aria-label="Actualizar estado de Campus Radar"
+          title="Actualizar estado de Campus Radar"
+          onClick={fetchRadarStatus}
+          className="text-neutral-gray hover:text-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 rounded p-0.5"
+        >
           <RefreshCw className="w-4 h-4 cursor-pointer" />
         </button>
       </div>

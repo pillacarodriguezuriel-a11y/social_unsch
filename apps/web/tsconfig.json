@@ -33,7 +33,9 @@
     "app/**/*",
     "components/**/*",
     ".next/types/**/*.ts",
-    ".next-e2e/types/**/*.ts"
+    ".next-e2e/types/**/*.ts",
+    ".next-ux-audit/types/**/*.ts",
+    ".next-e2e-accounts/types/**/*.ts"
   ],
   "exclude": [
     "node_modules",

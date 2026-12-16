@@ -60,13 +60,18 @@ export function TermsAgreementModal({ onAcceptSuccess }: TermsAgreementModalProp
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-primary/40 backdrop-blur-md p-4 overflow-y-auto">
       {/* Contenedor del Modal */}
-      <div className="bg-white w-full max-w-2xl rounded-2xl border border-secondary/20 shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-fadeIn">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="terms-modal-title"
+        className="bg-white w-full max-w-2xl rounded-2xl border border-secondary/20 shadow-xl overflow-hidden flex flex-col max-h-[90vh] animate-fadeIn"
+      >
         
         {/* Cabecera del Modal */}
         <div className="bg-primary text-surface p-6 flex items-center gap-3">
           <ShieldCheck className="w-8 h-8 flex-shrink-0 text-secondary" />
           <div className="text-left">
-            <h2 className="text-lg font-extrabold tracking-tight">Consentimiento de Términos y Privacidad</h2>
+            <h2 id="terms-modal-title" className="text-lg font-extrabold tracking-tight">Consentimiento de Términos y Privacidad</h2>
             <p className="text-xs font-semibold opacity-85">
               SOCIAL-UNSCH • Plataforma Universitaria Exclusiva
             </p>
@@ -103,7 +108,7 @@ export function TermsAgreementModal({ onAcceptSuccess }: TermsAgreementModalProp
           </p>
 
           {error && (
-            <div className="bg-primary/5 p-3 rounded-lg border border-primary/20 text-xs font-bold text-primary">
+            <div role="alert" className="bg-primary/5 p-3 rounded-lg border border-primary/20 text-xs font-bold text-primary">
               ⚠️ {error}
             </div>
           )}

@@ -540,6 +540,7 @@ export default function MarketplacePage() {
                       )}
                       <button
                         type="button"
+                        aria-label="Eliminar artículo"
                         onClick={() => handleDeleteItem(item)}
                         className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-50 text-red-700 border border-red-200 text-[11px] font-bold cursor-pointer"
                       >
@@ -616,7 +617,7 @@ export default function MarketplacePage() {
                 <h2 className="text-base font-black text-primary">{detailItem.title}</h2>
                 <span className="text-xs font-bold text-secondary">{detailItem.category}</span>
               </div>
-              <button type="button" onClick={() => setDetailItem(null)} className="text-neutral-gray hover:text-primary cursor-pointer">
+              <button type="button" aria-label="Cerrar detalle" onClick={() => setDetailItem(null)} className="text-neutral-gray hover:text-primary cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -672,7 +673,7 @@ export default function MarketplacePage() {
               <h3 className="text-sm font-black text-primary">
                 {editingItem ? 'Editar Artículo' : 'Publicar en el Marketplace'}
               </h3>
-              <button type="button" onClick={() => setIsModalOpen(false)} className="text-neutral-gray hover:text-primary cursor-pointer">
+              <button type="button" aria-label="Cerrar formulario" onClick={() => setIsModalOpen(false)} className="text-neutral-gray hover:text-primary cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
@@ -841,6 +842,7 @@ export default function MarketplacePage() {
                           <img src={p.preview} alt="Vista previa" className="w-full h-16 object-cover" />
                           <button
                             type="button"
+                            aria-label="Quitar fotografía"
                             onClick={() => {
                               URL.revokeObjectURL(p.preview);
                               setPendingPhotos((prev) => prev.filter((x) => x.id !== p.id));
@@ -867,14 +869,15 @@ export default function MarketplacePage() {
 
       {/* Modal Reportar */}
       {reportItem && (
-        <div role="dialog" aria-modal="true" className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
+        <div role="dialog" aria-modal="true" aria-label="Reportar publicación" className="fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl p-6 max-w-md w-full flex flex-col gap-3">
             <div className="flex justify-between items-center border-b border-secondary/10 pb-2">
               <h3 className="text-sm font-black text-primary">Reportar Publicación</h3>
-              <button type="button" onClick={() => setReportItem(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
+              <button type="button" aria-label="Cerrar reporte" onClick={() => setReportItem(null)} className="cursor-pointer"><X className="w-4 h-4" /></button>
             </div>
             <form onSubmit={handleReportSubmit} className="flex flex-col gap-3 text-xs">
               <select
+                aria-label="Motivo del reporte"
                 value={reportReason}
                 onChange={(e) => setReportReason(e.target.value)}
                 className="border border-secondary/20 rounded-xl px-3 py-2 font-bold text-primary"
@@ -885,6 +888,7 @@ export default function MarketplacePage() {
                 <option value="other">Otro motivo</option>
               </select>
               <textarea
+                aria-label="Detalles adicionales del reporte"
                 rows={3}
                 maxLength={1000}
                 value={reportDetails}
